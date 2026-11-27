@@ -1,0 +1,29 @@
+# Vidéodad
+
+Transcrire et traduire en français les interviews de voyage. Tout tient dans un seul fichier : `index.html`.
+
+## Mise en route (une seule fois)
+
+1. Créer une clé gratuite sur https://console.groq.com/keys (compte gratuit, sans carte bancaire).
+2. Ouvrir Vidéodad, cliquer sur ⚙️ Réglages, coller la clé, puis cliquer sur « Tester la clé ».
+
+## Trois façons de l'utiliser (toutes gratuites)
+
+- **Le plus simple :** copier `index.html` sur le PC et l'ouvrir par double-clic dans Chrome ou Edge.
+- **En ligne, avec une adresse fixe :** déposer le dossier sur https://app.netlify.com/drop (compte gratuit),
+  ou le publier avec GitHub Pages. On obtient alors une adresse du type `videodad.netlify.app`.
+
+## Utilisation
+
+1. Glisser le fichier son ou vidéo de l'interview.
+2. Choisir la langue parlée.
+3. Cliquer sur « Transcrire et traduire ».
+4. Relire et corriger : un clic sur le temps rejoue le passage. Les lignes surlignées en jaune sont celles où la machine a douté.
+5. Exporter : les sous-titres `.srt` pour VideoPad, ou le texte bilingue `.txt` pour écrire la trame.
+
+## Limites connues
+
+- Les interviews sont enregistrées **dans le navigateur de ce PC** : elles ne sont pas partagées entre plusieurs ordinateurs, et vider le cache du navigateur les efface. Exporter le `.txt` en sauvegarde.
+- Les vidéos très lourdes (plus de 1,5 Go) peuvent saturer la mémoire. Dans ce cas, exporter d'abord le son depuis VideoPad en `.mp3`.
+- Le service gratuit de Groq a des quotas horaires et quotidiens. L'app attend et reprend toute seule. Si le quota du jour est épuisé, il faut réessayer le lendemain.
+- La voix et le texte passent par les serveurs de Groq (aux États-Unis).

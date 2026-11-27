@@ -1,0 +1,762 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vidéodad</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎬</text></svg>">
+<style>
+  :root {
+    --bg: #f7f4ee;
+    --card: #ffffff;
+    --ink: #2b2620;
+    --muted: #7a7064;
+    --line: #e4ddd1;
+    --accent: #c2562b;
+    --accent-ink: #ffffff;
+    --soft: #fbefe7;
+    --warn: #b7791f;
+    --warn-bg: #fff6e0;
+    --ok: #2f7d4f;
+    --err: #b3261e;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body { font: 17px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 80px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+  h1 { margin: 0; font-size: 30px; letter-spacing: -0.5px; }
+  h1 span { color: var(--accent); }
+  .tagline { margin: 2px 0 0; color: var(--muted); font-size: 15px; }
+  h2 { font-size: 20px; margin: 0 0 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px; margin-bottom: 18px; }
+  button, .btn {
+    font: inherit; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    border-radius: 10px; padding: 10px 16px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+  }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; padding: 13px 26px; font-size: 18px; }
+  button.primary:hover { filter: brightness(1.07); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.link { border: none; background: none; color: var(--muted); padding: 6px 8px; }
+  button.link:hover { color: var(--ink); }
+  label.field { display: block; font-weight: 600; margin-bottom: 6px; }
+  select, input[type=text], input[type=password] {
+    font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); width: 100%;
+  }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; }
+  .row > * { flex: 1 1 240px; }
+  .hint { color: var(--muted); font-size: 14px; margin: 6px 0 0; }
+  .drop {
+    border: 2px dashed var(--line); border-radius: var(--radius); padding: 34px 16px; text-align: center; cursor: pointer;
+    background: #fdfbf8; transition: .15s; margin-bottom: 18px;
+  }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--soft); }
+  .drop .big { font-size: 40px; }
+  .drop strong { display: block; font-size: 18px; margin-top: 4px; }
+  .file-chosen { font-weight: 600; color: var(--accent); word-break: break-all; }
+  .actions { margin-top: 20px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .notice { border-radius: 10px; padding: 12px 14px; margin-top: 14px; font-size: 15px; }
+  .notice.err { background: #fdecea; color: var(--err); }
+  .notice.warn { background: var(--warn-bg); color: #7a5312; }
+  .notice.ok { background: #e8f5ec; color: var(--ok); }
+  .hidden { display: none !important; }
+
+  /* Progression */
+  .steps { list-style: none; padding: 0; margin: 0; }
+  .steps li { padding: 8px 0; display: flex; gap: 10px; align-items: center; color: var(--muted); }
+  .steps li.active { color: var(--ink); font-weight: 600; }
+  .steps li.done { color: var(--ok); }
+  .steps li .dot { width: 22px; text-align: center; }
+  .bar { height: 10px; background: var(--line); border-radius: 99px; overflow: hidden; margin-top: 10px; }
+  .bar > div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+
+  /* Résultat */
+  .result-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  .result-head input { max-width: 460px; font-weight: 600; font-size: 18px; }
+  audio { width: 100%; margin: 6px 0 14px; }
+  .exports { display: flex; flex-wrap: wrap; gap: 8px; }
+  .legend { color: var(--muted); font-size: 14px; margin: 10px 0 4px; }
+  .grid-head, .seg { display: grid; grid-template-columns: 92px 1fr 1fr 40px; gap: 10px; align-items: start; }
+  .grid-head { font-weight: 700; color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: .5px; padding: 8px 0; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); z-index: 1; }
+  .seg { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .seg.playing { background: var(--soft); }
+  .seg.flag .orig { background: var(--warn-bg); border-color: #f0d9a8; }
+  .tc { font-variant-numeric: tabular-nums; font-size: 14px; color: var(--accent); background: none; border: none; padding: 8px 0; text-align: left; cursor: pointer; }
+  .tc:hover { text-decoration: underline; }
+  .seg textarea {
+    font: inherit; font-size: 16px; width: 100%; resize: vertical; min-height: 44px; padding: 8px 10px;
+    border: 1px solid transparent; border-radius: 8px; background: #faf8f4; color: var(--ink); field-sizing: content;
+  }
+  .seg textarea:focus { outline: none; border-color: var(--accent); background: #fff; }
+  .seg textarea.rtl { direction: rtl; text-align: right; }
+  .seg .tools { display: flex; flex-direction: column; gap: 4px; }
+  .seg .tools button { padding: 4px 6px; font-size: 15px; border-color: transparent; background: none; color: var(--muted); }
+  .seg .tools button:hover { color: var(--ink); border-color: var(--line); }
+
+  /* Projets */
+  .projects { list-style: none; margin: 0; padding: 0; }
+  .projects li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .projects li:last-child { border-bottom: none; }
+  .projects .meta { color: var(--muted); font-size: 14px; }
+
+  dialog { border: none; border-radius: var(--radius); padding: 24px; max-width: 560px; width: calc(100% - 32px); }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog ol { padding-left: 20px; }
+  dialog ol li { margin-bottom: 6px; }
+  a { color: var(--accent); }
+
+  @media (max-width: 760px) {
+    .grid-head { display: none; }
+    .seg { grid-template-columns: 1fr 40px; }
+    .seg .tc { grid-column: 1 / -1; padding: 0; }
+    .seg .orig, .seg .fr { grid-column: 1; }
+    .seg .tools { grid-column: 2; grid-row: 2 / span 2; }
+  }
+  @media print {
+    header, #upload, #projectsCard, .exports, audio, .tools, .result-actions, .legend { display: none !important; }
+    body { background: #fff; }
+    .card { border: none; padding: 0; }
+    .seg textarea { background: none; border: none; resize: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Vidéo<span>dad</span></h1>
+      <p class="tagline">Transcrire et traduire les interviews de voyage. L'écriture du film, c'est toi.</p>
+    </div>
+    <button class="link" id="openSettings" title="Réglages">⚙️ Réglages</button>
+  </header>
+
+  <!-- Étape 1 : envoyer l'interview -->
+  <section class="card" id="upload">
+    <h2>1. Choisir l'interview</h2>
+    <div class="drop" id="drop">
+      <div class="big">🎙️</div>
+      <strong>Glisser le fichier ici, ou cliquer pour le choisir</strong>
+      <div class="hint">Son (mp3, wav, m4a…) ou vidéo (mp4, mov…)</div>
+      <div class="file-chosen" id="fileName"></div>
+      <input type="file" id="fileInput" accept="audio/*,video/*" hidden>
+    </div>
+
+    <div class="row">
+      <div>
+        <label class="field" for="lang">Langue parlée dans l'interview</label>
+        <select id="lang"></select>
+      </div>
+      <div>
+        <label class="field" for="title">Nom de l'interview <span style="font-weight:400;color:var(--muted)">(facultatif)</span></label>
+        <input type="text" id="title" placeholder="ex. Pêcheur de Essaouira">
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="primary" id="start" disabled>Transcrire et traduire</button>
+      <span class="hint" id="startHint"></span>
+    </div>
+    <div id="uploadMsg"></div>
+  </section>
+
+  <!-- Progression -->
+  <section class="card hidden" id="progress">
+    <h2>Travail en cours…</h2>
+    <ul class="steps">
+      <li id="st-prep"><span class="dot">○</span> Préparation du son</li>
+      <li id="st-trans"><span class="dot">○</span> <span>Transcription</span></li>
+      <li id="st-tr"><span class="dot">○</span> <span>Traduction en français</span></li>
+    </ul>
+    <div class="bar"><div id="barFill"></div></div>
+    <p class="hint">Laisse cet onglet ouvert. Compte environ 1 à 3 minutes pour 20 minutes d'interview.</p>
+    <div id="progressMsg"></div>
+  </section>
+
+  <!-- Résultat -->
+  <section class="card hidden" id="result">
+    <div class="result-head">
+      <input type="text" id="projName" aria-label="Nom de l'interview">
+      <div class="result-actions">
+        <button class="link" id="newProject">＋ Nouvelle interview</button>
+      </div>
+    </div>
+    <audio id="player" controls class="hidden"></audio>
+    <div id="noAudio" class="notice warn hidden">Pour réécouter les passages, rechoisis le fichier son : <button id="reattach">Choisir le fichier</button></div>
+
+    <div class="exports">
+      <button data-export="srt-fr">⬇ Sous-titres français (.srt)</button>
+      <button data-export="srt-orig">⬇ Sous-titres langue d'origine (.srt)</button>
+      <button data-export="srt-bi">⬇ Sous-titres bilingues (.srt)</button>
+      <button data-export="txt">⬇ Texte bilingue (.txt)</button>
+      <button onclick="window.print()">🖨 Imprimer</button>
+    </div>
+    <p class="legend">Clique sur un temps pour réécouter le passage. Tout le texte est modifiable et enregistré automatiquement. Les lignes <span style="background:var(--warn-bg);padding:0 4px;border-radius:4px">surlignées</span> ont été mal comprises par la machine : à vérifier en priorité.</p>
+
+    <div class="grid-head"><div>Temps</div><div id="origHead">Original</div><div>Français</div><div></div></div>
+    <div id="segments"></div>
+  </section>
+
+  <!-- Mes interviews -->
+  <section class="card" id="projectsCard">
+    <h2>Mes interviews</h2>
+    <ul class="projects" id="projects"></ul>
+    <p class="hint" id="noProjects">Aucune interview pour l'instant.</p>
+  </section>
+</main>
+
+<!-- Réglages -->
+<dialog id="settings">
+  <h2>Réglages</h2>
+  <p>Vidéodad utilise le service gratuit <strong>Groq</strong> pour la transcription et la traduction. Il faut une clé (gratuite, à créer une seule fois) :</p>
+  <ol>
+    <li>Ouvrir <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a> et créer un compte (gratuit, sans carte bancaire).</li>
+    <li>Cliquer sur <em>Create API Key</em>, puis copier la clé (elle commence par <code>gsk_</code>).</li>
+    <li>La coller ci-dessous.</li>
+  </ol>
+  <label class="field" for="apiKey">Clé Groq</label>
+  <input type="password" id="apiKey" placeholder="gsk_…" autocomplete="off">
+  <p class="hint">La clé reste sur cet ordinateur, dans ce navigateur. Elle n'est envoyée qu'à Groq.</p>
+  <div id="settingsMsg"></div>
+  <div class="actions">
+    <button class="primary" id="saveKey">Enregistrer</button>
+    <button id="testKey">Tester la clé</button>
+    <button class="link" id="closeSettings">Fermer</button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+
+/* ------------------------------------------------------------------ */
+/* Configuration                                                       */
+/* ------------------------------------------------------------------ */
+const API = "https://api.groq.com/openai/v1";
+const STT_MODEL = "whisper-large-v3";
+// Modèles de traduction, par ordre de préférence. Le premier disponible sur le compte est utilisé.
+const LLM_PREFS = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "meta-llama/llama-4-maverick-17b-128e-instruct", "llama-3.1-8b-instant"];
+const RATE = 16000;            // Hz, ce que Whisper utilise en interne
+const CHUNK_SEC = 600;         // 10 min par morceau → ~19 Mo en WAV 16 bits (limite Groq gratuite : 25 Mo)
+const BATCH = 25;              // segments traduits par requête
+const MAX_FILE_BYTES = 1.5e9;  // au-delà, le navigateur risque de manquer de mémoire
+
+// Langues prises en charge par Whisper (code ISO 639-1 → nom en français)
+const LANGS = {
+  af:"Afrikaans", sq:"Albanais", de:"Allemand", am:"Amharique", en:"Anglais", ar:"Arabe", hy:"Arménien",
+  az:"Azéri", eu:"Basque", bn:"Bengali", be:"Biélorusse", my:"Birman", bs:"Bosniaque", br:"Breton",
+  bg:"Bulgare", ca:"Catalan", zh:"Chinois", si:"Cingalais", ko:"Coréen", ht:"Créole haïtien", hr:"Croate",
+  da:"Danois", es:"Espagnol", et:"Estonien", fo:"Féroïen", fi:"Finnois", fr:"Français", gl:"Galicien",
+  cy:"Gallois", ka:"Géorgien", el:"Grec", gu:"Gujarati", ha:"Haoussa", haw:"Hawaïen", he:"Hébreu",
+  hi:"Hindi", hu:"Hongrois", id:"Indonésien", is:"Islandais", it:"Italien", ja:"Japonais", jw:"Javanais",
+  kn:"Kannada", kk:"Kazakh", km:"Khmer", lo:"Lao", la:"Latin", lv:"Letton", ln:"Lingala", lt:"Lituanien",
+  lb:"Luxembourgeois", mk:"Macédonien", ms:"Malais", ml:"Malayalam", mg:"Malgache", mt:"Maltais",
+  mi:"Maori", mr:"Marathi", mn:"Mongol", nl:"Néerlandais", ne:"Népalais", no:"Norvégien", oc:"Occitan",
+  ur:"Ourdou", uz:"Ouzbek", ps:"Pachto", pa:"Pendjabi", fa:"Persan", pl:"Polonais", pt:"Portugais",
+  ro:"Roumain", ru:"Russe", sa:"Sanskrit", sr:"Serbe", sn:"Shona", sd:"Sindhi", sk:"Slovaque",
+  sl:"Slovène", so:"Somali", su:"Soundanais", sv:"Suédois", sw:"Swahili", tg:"Tadjik", tl:"Tagalog",
+  ta:"Tamoul", tt:"Tatar", cs:"Tchèque", te:"Télougou", th:"Thaï", bo:"Tibétain", tr:"Turc",
+  tk:"Turkmène", uk:"Ukrainien", vi:"Vietnamien", yi:"Yiddish", yo:"Yoruba"
+};
+const RTL = new Set(["ar", "he", "fa", "ur", "ps", "sd", "yi"]);
+// Whisper renvoie parfois le nom anglais de la langue détectée
+const EN_NAMES = { spanish:"es", arabic:"ar", english:"en", portuguese:"pt", italian:"it", german:"de", russian:"ru",
+  chinese:"zh", japanese:"ja", korean:"ko", turkish:"tr", persian:"fa", hindi:"hi", urdu:"ur", french:"fr",
+  indonesian:"id", vietnamese:"vi", thai:"th", swahili:"sw", nepali:"ne", tibetan:"bo", mongolian:"mn",
+  hebrew:"he", greek:"el", polish:"pl", dutch:"nl", ukrainian:"uk", amharic:"am", georgian:"ka", armenian:"hy" };
+
+/* ------------------------------------------------------------------ */
+/* Petits utilitaires                                                  */
+/* ------------------------------------------------------------------ */
+const $ = (s) => document.querySelector(s);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+function notice(el, type, html) { el.innerHTML = html ? `<div class="notice ${type}">${html}</div>` : ""; }
+function langName(code) { return LANGS[code] || code || "Langue d'origine"; }
+function fmtClock(t) {
+  t = Math.max(0, t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = Math.floor(t % 60);
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
+}
+function fmtSrt(t) {
+  t = Math.max(0, t); const ms = Math.round(t * 1000);
+  const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000), s = Math.floor(ms % 60000 / 1000), r = ms % 1000;
+  return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")},${String(r).padStart(3,"0")}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Appels réseau vers Groq, avec reprise automatique                   */
+/* ------------------------------------------------------------------ */
+class ApiError extends Error {}
+function getKey() { return store.get("videodad.key", ""); }
+
+async function groq(path, opts = {}, tries = 6) {
+  const key = getKey();
+  if (!key) throw new ApiError("Il manque la clé Groq. Ouvre les ⚙️ Réglages pour l'ajouter.");
+  for (let i = 0; ; i++) {
+    let res;
+    try {
+      res = await fetch(API + path, { ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + key } });
+    } catch (e) {
+      if (i < 2) { await sleep(3000); continue; }
+      throw new ApiError("Impossible de joindre Groq. Vérifie la connexion internet.");
+    }
+    if (res.ok) return res.json();
+    if (res.status === 401) throw new ApiError("La clé Groq est refusée. Vérifie-la dans les ⚙️ Réglages.");
+    if (res.status === 413) throw new ApiError("Morceau de son trop gros pour Groq (413).");
+    if ((res.status === 429 || res.status >= 500) && i < tries) {
+      // Limite du forfait gratuit atteinte : on attend ce que Groq demande
+      const ra = parseFloat(res.headers.get("retry-after"));
+      const wait = Number.isFinite(ra) ? Math.min(ra, 120) * 1000 : Math.min(60000, 4000 * 2 ** i);
+      onWait && onWait(Math.ceil(wait / 1000));
+      await sleep(wait);
+      continue;
+    }
+    let detail = "";
+    try { detail = (await res.json()).error?.message || ""; } catch {}
+    if (res.status === 429) throw new ApiError("Limite quotidienne gratuite de Groq atteinte. Réessaie plus tard (ou demain). " + esc(detail));
+    throw new ApiError(`Erreur Groq ${res.status}. ${esc(detail)}`);
+  }
+}
+let onWait = null;
+
+/* ------------------------------------------------------------------ */
+/* Son : décodage, conversion mono 16 kHz, découpage, WAV              */
+/* ------------------------------------------------------------------ */
+async function decodeAudio(file) {
+  const buf = await file.arrayBuffer();
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  let ctx;
+  try { ctx = new Ctx({ sampleRate: RATE }); } catch { ctx = new Ctx(); }
+  let decoded;
+  try { decoded = await ctx.decodeAudioData(buf); }
+  finally { ctx.close && ctx.close(); }
+  // Mixage en mono
+  const n = decoded.length, chs = decoded.numberOfChannels;
+  let mono = new Float32Array(n);
+  for (let c = 0; c < chs; c++) { const d = decoded.getChannelData(c); for (let i = 0; i < n; i++) mono[i] += d[i] / chs; }
+  // Rééchantillonnage si le navigateur n'a pas accepté 16 kHz
+  if (decoded.sampleRate !== RATE) {
+    const ratio = decoded.sampleRate / RATE, out = new Float32Array(Math.floor(n / ratio));
+    for (let i = 0; i < out.length; i++) {
+      const p = i * ratio, j = Math.floor(p), f = p - j;
+      out[i] = mono[j] * (1 - f) + (mono[j + 1] || 0) * f;
+    }
+    mono = out;
+  }
+  // Normalisation légère (les enregistrements de terrain sont souvent faibles)
+  let peak = 0; for (let i = 0; i < mono.length; i++) { const a = Math.abs(mono[i]); if (a > peak) peak = a; }
+  if (peak > 0 && peak < 0.5) { const g = 0.9 / peak; for (let i = 0; i < mono.length; i++) mono[i] *= g; }
+  return mono;
+}
+
+// Découpe en morceaux de ~10 min, en coupant dans un silence proche plutôt qu'au milieu d'un mot
+function splitChunks(samples) {
+  const chunks = []; const target = CHUNK_SEC * RATE, win = 15 * RATE, frame = Math.floor(0.05 * RATE);
+  let start = 0;
+  while (start < samples.length) {
+    let end = Math.min(samples.length, start + target);
+    if (end < samples.length) {
+      let best = end, bestE = Infinity;
+      for (let p = end - win; p < end; p += frame) {
+        let e = 0; for (let i = p; i < p + frame; i++) e += samples[i] * samples[i];
+        if (e < bestE) { bestE = e; best = p + (frame >> 1); }
+      }
+      end = best;
+    }
+    chunks.push({ offset: start / RATE, data: samples.subarray(start, end) });
+    start = end;
+  }
+  return chunks;
+}
+
+function toWav(samples) {
+  const buf = new ArrayBuffer(44 + samples.length * 2), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); w(8, "WAVE"); w(12, "fmt ");
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, RATE, true);
+  v.setUint32(28, RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data");
+  v.setUint32(40, samples.length * 2, true);
+  for (let i = 0, o = 44; i < samples.length; i++, o += 2) {
+    const s = Math.max(-1, Math.min(1, samples[i])); v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+  }
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+/* ------------------------------------------------------------------ */
+/* Transcription                                                       */
+/* ------------------------------------------------------------------ */
+async function transcribeChunk(chunk, lang) {
+  const fd = new FormData();
+  fd.append("file", toWav(chunk.data), "interview.wav");
+  fd.append("model", STT_MODEL);
+  fd.append("response_format", "verbose_json");
+  fd.append("temperature", "0");
+  if (lang && lang !== "auto") fd.append("language", lang);
+  const r = await groq("/audio/transcriptions", { method: "POST", body: fd });
+  const segs = (r.segments || []).map((s) => ({
+    start: s.start + chunk.offset,
+    end: s.end + chunk.offset,
+    orig: (s.text || "").trim(),
+    fr: "",
+    // Signal de doute : la machine n'est pas sûre d'avoir bien entendu
+    flag: (s.avg_logprob !== undefined && s.avg_logprob < -1) || (s.no_speech_prob !== undefined && s.no_speech_prob > 0.5)
+  })).filter((s) => s.orig);
+  if (!segs.length && r.text && r.text.trim()) {
+    segs.push({ start: chunk.offset, end: chunk.offset + chunk.data.length / RATE, orig: r.text.trim(), fr: "", flag: false });
+  }
+  return { segs, language: r.language };
+}
+
+/* ------------------------------------------------------------------ */
+/* Traduction                                                          */
+/* ------------------------------------------------------------------ */
+let llmModel = null;
+async function pickModel() {
+  if (llmModel) return llmModel;
+  try {
+    const r = await groq("/models");
+    const ids = new Set((r.data || []).map((m) => m.id));
+    llmModel = LLM_PREFS.find((m) => ids.has(m)) || LLM_PREFS[0];
+  } catch (e) {
+    if (e instanceof ApiError && /clé/.test(e.message)) throw e;
+    llmModel = LLM_PREFS[0];
+  }
+  return llmModel;
+}
+
+const SYSTEM_PROMPT = `Tu es un traducteur professionnel. Tu traduis en français des transcriptions d'interviews orales enregistrées en voyage, pour un réalisateur de films documentaires.
+Règles strictes :
+- Traduction fidèle et naturelle. Ne résume pas, n'embellis pas, n'ajoute rien, ne commente pas, ne corrige pas les propos.
+- Garde le ton oral et le niveau de langue de la personne. Garde les noms propres et les noms de lieux.
+- Chaque segment est traduit séparément, dans le même ordre. Un segment peut être une phrase incomplète : traduis-le tel quel.
+- Si un passage est incompréhensible, traduis ce que tu peux et écris [?] à la place du reste.
+- Réponds uniquement avec un objet JSON de la forme {"traductions": ["...", "..."]}, avec exactement autant d'éléments que de segments.`;
+
+async function translateBatch(texts, srcName, context) {
+  const model = await pickModel();
+  const user = JSON.stringify({
+    langue_source: srcName,
+    contexte_precedent_ne_pas_traduire: context,
+    nombre_de_segments: texts.length,
+    segments: texts
+  });
+  const r = await groq("/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model, temperature: 0.2,
+      response_format: { type: "json_object" },
+      messages: [{ role: "system", content: SYSTEM_PROMPT }, { role: "user", content: user }]
+    })
+  });
+  let out;
+  try { out = JSON.parse(r.choices[0].message.content).traductions; } catch { out = null; }
+  if (!Array.isArray(out) || out.length !== texts.length) return null;
+  return out.map((t) => String(t ?? "").trim());
+}
+
+async function translateSegments(segs, srcCode, progress) {
+  const srcName = langName(srcCode);
+  if (srcCode === "fr") { segs.forEach((s) => (s.fr = s.orig)); return; }
+  const total = Math.ceil(segs.length / BATCH);
+  for (let b = 0; b < total; b++) {
+    progress(b, total);
+    const part = segs.slice(b * BATCH, (b + 1) * BATCH);
+    const context = segs.slice(Math.max(0, b * BATCH - 3), b * BATCH).map((s) => s.orig).join(" ");
+    let out = await translateBatch(part.map((s) => s.orig), srcName, context);
+    if (!out) out = await translateBatch(part.map((s) => s.orig), srcName, context); // 2e essai
+    if (!out) { // dernier recours : segment par segment
+      out = [];
+      for (const s of part) { const one = await translateBatch([s.orig], srcName, ""); out.push(one ? one[0] : "[traduction échouée — clique sur ↻]"); }
+    }
+    part.forEach((s, i) => (s.fr = out[i]));
+  }
+  progress(total, total);
+}
+
+/* ------------------------------------------------------------------ */
+/* Projets (enregistrés dans le navigateur)                            */
+/* ------------------------------------------------------------------ */
+let projects = store.get("videodad.projects", []);
+let current = null;
+let audioFile = null;
+let saveTimer = null;
+
+function saveProjects() {
+  if (!store.set("videodad.projects", projects)) {
+    alert("Impossible d'enregistrer : la mémoire du navigateur est pleine. Exporte et supprime d'anciennes interviews.");
+  }
+}
+function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(() => { if (current) { current.updatedAt = Date.now(); saveProjects(); renderProjects(); } }, 600); }
+
+function renderProjects() {
+  const ul = $("#projects"); ul.innerHTML = "";
+  $("#noProjects").classList.toggle("hidden", projects.length > 0);
+  [...projects].sort((a, b) => b.updatedAt - a.updatedAt).forEach((p) => {
+    const li = document.createElement("li");
+    const dur = p.segments.length ? fmtClock(p.segments[p.segments.length - 1].end) : "0:00";
+    li.innerHTML = `<div><strong>${esc(p.name)}</strong><div class="meta">${esc(langName(p.lang))} → Français · ${dur} · ${new Date(p.createdAt).toLocaleDateString("fr-FR")}</div></div>
+      <div><button data-open="${p.id}">Ouvrir</button> <button class="link" data-del="${p.id}" title="Supprimer">🗑</button></div>`;
+    ul.appendChild(li);
+  });
+}
+
+$("#projects").addEventListener("click", (e) => {
+  const open = e.target.closest("[data-open]"), del = e.target.closest("[data-del]");
+  if (open) { openProject(projects.find((p) => p.id === open.dataset.open), null); }
+  if (del) {
+    const p = projects.find((x) => x.id === del.dataset.del);
+    if (p && confirm(`Supprimer « ${p.name} » ? Cette action est définitive.`)) {
+      projects = projects.filter((x) => x !== p); saveProjects(); renderProjects();
+      if (current === p) showUpload();
+    }
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* Affichage du résultat                                               */
+/* ------------------------------------------------------------------ */
+function openProject(p, file) {
+  current = p;
+  $("#upload").classList.add("hidden"); $("#progress").classList.add("hidden"); $("#result").classList.remove("hidden");
+  $("#projName").value = p.name;
+  $("#origHead").textContent = langName(p.lang);
+  attachAudio(file);
+  renderSegments();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function attachAudio(file) {
+  const player = $("#player");
+  if (player.src) URL.revokeObjectURL(player.src);
+  if (file) { player.src = URL.createObjectURL(file); player.classList.remove("hidden"); $("#noAudio").classList.add("hidden"); }
+  else { player.removeAttribute("src"); player.classList.add("hidden"); $("#noAudio").classList.remove("hidden"); }
+}
+
+function renderSegments() {
+  const box = $("#segments"); box.innerHTML = "";
+  const rtl = RTL.has(current.lang);
+  current.segments.forEach((s, i) => {
+    const row = document.createElement("div");
+    row.className = "seg" + (s.flag ? " flag" : ""); row.dataset.i = i;
+    row.innerHTML = `<button class="tc" data-play="${i}" title="Écouter">${fmtClock(s.start)}</button>
+      <textarea class="orig${rtl ? " rtl" : ""}" data-f="orig" rows="2" ${rtl ? 'dir="rtl"' : ""}>${esc(s.orig)}</textarea>
+      <textarea class="fr" data-f="fr" rows="2">${esc(s.fr)}</textarea>
+      <div class="tools"><button data-retr="${i}" title="Retraduire cette ligne (après correction de l'original)">↻</button><button data-rm="${i}" title="Supprimer la ligne">✕</button></div>`;
+    box.appendChild(row);
+  });
+}
+
+$("#segments").addEventListener("input", (e) => {
+  const ta = e.target.closest("textarea"); if (!ta) return;
+  const i = +ta.closest(".seg").dataset.i;
+  current.segments[i][ta.dataset.f] = ta.value;
+  if (ta.dataset.f === "orig") { current.segments[i].flag = false; ta.closest(".seg").classList.remove("flag"); }
+  saveSoon();
+});
+
+let stopAt = null;
+$("#segments").addEventListener("click", async (e) => {
+  const play = e.target.closest("[data-play]"), retr = e.target.closest("[data-retr]"), rm = e.target.closest("[data-rm]");
+  if (play) {
+    const player = $("#player"); if (!player.src) { $("#noAudio").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+    const s = current.segments[+play.dataset.play];
+    player.currentTime = Math.max(0, s.start - 0.3); stopAt = s.end + 0.3; player.play();
+    document.querySelectorAll(".seg.playing").forEach((x) => x.classList.remove("playing"));
+    play.closest(".seg").classList.add("playing");
+  }
+  if (retr) {
+    const i = +retr.dataset.retr, s = current.segments[i];
+    retr.disabled = true; retr.textContent = "…";
+    try {
+      const ctx = current.segments.slice(Math.max(0, i - 3), i).map((x) => x.orig).join(" ");
+      const out = await translateBatch([s.orig], langName(current.lang), ctx);
+      if (out) { s.fr = out[0]; retr.closest(".seg").querySelector(".fr").value = s.fr; saveSoon(); }
+    } catch (err) { alert(err.message); }
+    retr.disabled = false; retr.textContent = "↻";
+  }
+  if (rm && confirm("Supprimer cette ligne ?")) { current.segments.splice(+rm.dataset.rm, 1); renderSegments(); saveSoon(); }
+});
+$("#player").addEventListener("timeupdate", () => {
+  const p = $("#player"); if (stopAt !== null && p.currentTime >= stopAt) { p.pause(); stopAt = null; }
+});
+$("#player").addEventListener("seeking", () => { if (!$("#player").paused) stopAt = null; });
+
+$("#projName").addEventListener("input", (e) => { if (current) { current.name = e.target.value || "Sans titre"; saveSoon(); } });
+$("#newProject").addEventListener("click", showUpload);
+$("#reattach").addEventListener("click", () => {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = "audio/*,video/*";
+  inp.onchange = () => inp.files[0] && attachAudio(inp.files[0]); inp.click();
+});
+
+/* ------------------------------------------------------------------ */
+/* Exports                                                             */
+/* ------------------------------------------------------------------ */
+function download(name, text) {
+  // BOM UTF-8 : indispensable pour que les accents et l'arabe s'affichent bien dans les logiciels Windows
+  const blob = new Blob(["﻿" + text.replace(/\r?\n/g, "\r\n")], { type: "text/plain;charset=utf-8" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function srt(segs, pick) {
+  return segs.map((s, i) => `${i + 1}\n${fmtSrt(s.start)} --> ${fmtSrt(Math.max(s.end, s.start + 0.5))}\n${pick(s).trim() || " "}\n`).join("\n");
+}
+document.querySelector(".exports").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-export]"); if (!b || !current) return;
+  const base = (current.name || "interview").replace(/[\\/:*?"<>|]+/g, "_");
+  const segs = current.segments;
+  switch (b.dataset.export) {
+    case "srt-fr": download(base + " - FR.srt", srt(segs, (s) => s.fr)); break;
+    case "srt-orig": download(`${base} - ${current.lang.toUpperCase()}.srt`, srt(segs, (s) => s.orig)); break;
+    case "srt-bi": download(base + " - bilingue.srt", srt(segs, (s) => s.orig + "\n" + s.fr)); break;
+    case "txt": {
+      const head = `${current.name}\n${langName(current.lang)} → Français\n${"=".repeat(40)}\n\n`;
+      download(base + ".txt", head + segs.map((s) => `[${fmtClock(s.start)}]\n${s.orig}\n→ ${s.fr}\n`).join("\n"));
+      break;
+    }
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* Formulaire d'envoi                                                  */
+/* ------------------------------------------------------------------ */
+const langSel = $("#lang");
+langSel.innerHTML = `<option value="auto">Je ne sais pas (détection automatique)</option>` +
+  Object.entries(LANGS).sort((a, b) => a[1].localeCompare(b[1], "fr")).map(([c, n]) => `<option value="${c}">${n}</option>`).join("");
+langSel.value = store.get("videodad.lastLang", "es");
+
+function chooseFile(f) {
+  if (!f) return;
+  audioFile = f;
+  $("#fileName").textContent = "✔ " + f.name + " (" + (f.size / 1e6).toFixed(0) + " Mo)";
+  if (!$("#title").value) $("#title").value = f.name.replace(/\.[^.]+$/, "");
+  notice($("#uploadMsg"), "", "");
+  if (f.size > MAX_FILE_BYTES) {
+    notice($("#uploadMsg"), "warn", "Ce fichier est très gros. S'il ne passe pas, exporte seulement le son depuis VideoPad (en .mp3) et réessaie.");
+  }
+  refreshStart();
+}
+function refreshStart() {
+  $("#start").disabled = !audioFile;
+  $("#startHint").textContent = !getKey() ? "⚠️ Ajoute d'abord ta clé Groq dans les Réglages." : "";
+}
+const drop = $("#drop"), fileInput = $("#fileInput");
+drop.addEventListener("click", () => fileInput.click());
+fileInput.addEventListener("change", () => chooseFile(fileInput.files[0]));
+drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); chooseFile(e.dataTransfer.files[0]); });
+
+function showUpload() {
+  current = null; audioFile = null; fileInput.value = ""; $("#fileName").textContent = ""; $("#title").value = "";
+  $("#result").classList.add("hidden"); $("#progress").classList.add("hidden"); $("#upload").classList.remove("hidden");
+  attachAudio(null); $("#noAudio").classList.add("hidden");
+  refreshStart();
+}
+
+function step(id, state, label) {
+  const li = $("#" + id); li.className = state;
+  li.querySelector(".dot").textContent = state === "done" ? "✔" : state === "active" ? "●" : "○";
+  if (label) li.lastElementChild.textContent = label;
+}
+function bar(p) { $("#barFill").style.width = Math.round(p * 100) + "%"; }
+
+$("#start").addEventListener("click", async () => {
+  if (!getKey()) { openSettings(); return; }
+  const file = audioFile, lang = langSel.value;
+  store.set("videodad.lastLang", lang);
+  $("#upload").classList.add("hidden"); $("#progress").classList.remove("hidden");
+  notice($("#progressMsg"), "", "");
+  ["st-prep", "st-trans", "st-tr"].forEach((s) => step(s, ""));
+  step("st-trans", "", "Transcription"); step("st-tr", "", "Traduction en français");
+  bar(0.02);
+  onWait = (s) => notice($("#progressMsg"), "warn", `Limite du service gratuit atteinte : pause de ${s} s, puis reprise automatique…`);
+  try {
+    step("st-prep", "active");
+    let samples;
+    try { samples = await decodeAudio(file); }
+    catch { throw new ApiError("Le navigateur n'arrive pas à lire ce fichier. Exporte le son depuis VideoPad en .mp3 ou .wav, puis réessaie."); }
+    if (samples.length < RATE) throw new ApiError("Le fichier semble vide ou trop court.");
+    const chunks = splitChunks(samples); samples = null;
+    step("st-prep", "done"); bar(0.08);
+
+    const segs = []; let detected = null;
+    for (let i = 0; i < chunks.length; i++) {
+      step("st-trans", "active", chunks.length > 1 ? `Transcription (partie ${i + 1} sur ${chunks.length})` : "Transcription");
+      const r = await transcribeChunk(chunks[i], lang);
+      notice($("#progressMsg"), "", "");
+      segs.push(...r.segs); detected = detected || r.language;
+      bar(0.08 + 0.52 * (i + 1) / chunks.length);
+    }
+    step("st-trans", "done", "Transcription");
+    if (!segs.length) throw new ApiError("Aucune parole n'a été trouvée dans ce fichier.");
+
+    let src = lang;
+    if (lang === "auto") { const d = String(detected || "").toLowerCase(); src = LANGS[d] ? d : (EN_NAMES[d] || d || "auto"); }
+
+    const p = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      name: $("#title").value.trim() || file.name.replace(/\.[^.]+$/, ""),
+      lang: src, segments: segs, createdAt: Date.now(), updatedAt: Date.now()
+    };
+    // On enregistre la transcription tout de suite : si la traduction échoue, rien n'est perdu.
+    projects.push(p); saveProjects(); renderProjects();
+
+    step("st-tr", "active");
+    try {
+      await translateSegments(segs, src, (b, t) => {
+        step("st-tr", "active", t > 1 ? `Traduction en français (${Math.min(b + 1, t)} sur ${t})` : "Traduction en français");
+        bar(0.6 + 0.4 * b / t);
+        notice($("#progressMsg"), "", "");
+      });
+      step("st-tr", "done", "Traduction en français"); bar(1);
+    } catch (err) {
+      saveProjects();
+      openProject(p, file);
+      alert("La transcription est enregistrée, mais la traduction s'est arrêtée :\n" + err.message.replace(/<[^>]+>/g, "") + "\n\nTu pourras traduire les lignes avec le bouton ↻.");
+      return;
+    }
+    saveProjects(); renderProjects();
+    openProject(p, file);
+  } catch (err) {
+    notice($("#progressMsg"), "err", (err instanceof ApiError ? err.message : "Erreur inattendue : " + esc(err.message)) +
+      `<div style="margin-top:10px"><button id="backBtn">Revenir</button></div>`);
+    $("#backBtn").onclick = () => { $("#progress").classList.add("hidden"); $("#upload").classList.remove("hidden"); };
+  } finally { onWait = null; }
+});
+
+/* ------------------------------------------------------------------ */
+/* Réglages                                                            */
+/* ------------------------------------------------------------------ */
+const dlg = $("#settings");
+function openSettings() { $("#apiKey").value = getKey(); notice($("#settingsMsg"), "", ""); dlg.showModal(); }
+$("#openSettings").addEventListener("click", openSettings);
+$("#closeSettings").addEventListener("click", () => dlg.close());
+$("#saveKey").addEventListener("click", () => {
+  store.set("videodad.key", $("#apiKey").value.trim()); llmModel = null; refreshStart();
+  notice($("#settingsMsg"), "ok", "Clé enregistrée."); setTimeout(() => dlg.close(), 700);
+});
+$("#testKey").addEventListener("click", async () => {
+  const prev = getKey(); store.set("videodad.key", $("#apiKey").value.trim()); llmModel = null;
+  notice($("#settingsMsg"), "", "Test en cours…");
+  try {
+    const r = await groq("/models", {}, 1);
+    const ids = (r.data || []).map((m) => m.id);
+    const stt = ids.includes(STT_MODEL), llm = LLM_PREFS.find((m) => ids.includes(m));
+    if (stt && llm) notice($("#settingsMsg"), "ok", `La clé fonctionne ✔ (traduction : ${esc(llm)})`);
+    else notice($("#settingsMsg"), "warn", `Clé valide, mais modèle manquant : ${stt ? "" : STT_MODEL + " "}${llm ? "" : "traduction"}.`);
+    refreshStart();
+  } catch (e) { store.set("videodad.key", prev); notice($("#settingsMsg"), "err", e.message); }
+});
+
+/* Démarrage */
+renderProjects();
+refreshStart();
+if (!getKey()) setTimeout(openSettings, 400);
+</script>
+</body>
+</html>
