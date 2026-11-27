@@ -21,7 +21,7 @@ Transcrire et traduire en français les interviews de voyage. Tout tient dans un
 2. Choisir la langue parlée.
 3. Cliquer sur « Transcrire et traduire ».
 4. Relire et corriger : un clic sur le temps rejoue le passage. Les lignes surlignées en jaune sont celles où la machine a douté.
-5. Exporter : les sous-titres `.srt` pour VideoPad, ou le texte bilingue `.txt` pour écrire la trame.
+5. Exporter : en haut ou en bas de chaque colonne, les sous-titres `.srt` de cette langue (pour VideoPad). Le texte bilingue `.txt` sert à écrire la trame.
 
 ## Limites connues
 

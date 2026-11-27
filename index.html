@@ -78,8 +78,13 @@
   audio { width: 100%; margin: 6px 0 14px; }
   .exports { display: flex; flex-wrap: wrap; gap: 8px; }
   .legend { color: var(--muted); font-size: 14px; margin: 10px 0 4px; }
-  .grid-head, .seg { display: grid; grid-template-columns: 92px 1fr 1fr 40px; gap: 10px; align-items: start; }
-  .grid-head { font-weight: 700; color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: .5px; padding: 8px 0; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); z-index: 1; }
+  .grid-head, .grid-foot, .seg { display: grid; grid-template-columns: 92px 1fr 1fr 40px; gap: 10px; align-items: start; }
+  .grid-head, .grid-foot { align-items: center; padding: 10px 0; }
+  .grid-head { border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); z-index: 1; }
+  .col-label { font-weight: 700; color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: .5px; }
+  .col { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .dl { font-size: 14px; padding: 6px 12px; border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .dl:hover { background: var(--soft); border-color: var(--accent); }
   .seg { padding: 10px 0; border-bottom: 1px solid var(--line); }
   .seg.playing { background: var(--soft); }
   .seg.flag .orig { background: var(--warn-bg); border-color: #f0d9a8; }
@@ -108,14 +113,15 @@
   a { color: var(--accent); }
 
   @media (max-width: 760px) {
-    .grid-head { display: none; }
+    .grid-head, .grid-foot { grid-template-columns: 1fr; gap: 6px; position: static; }
+    .grid-head > :first-child, .grid-head > :last-child, .grid-foot > :first-child, .grid-foot > :last-child { display: none; }
     .seg { grid-template-columns: 1fr 40px; }
     .seg .tc { grid-column: 1 / -1; padding: 0; }
     .seg .orig, .seg .fr { grid-column: 1; }
     .seg .tools { grid-column: 2; grid-row: 2 / span 2; }
   }
   @media print {
-    header, #upload, #projectsCard, .exports, audio, .tools, .result-actions, .legend { display: none !important; }
+    header, #upload, #projectsCard, .exports, .dl, .grid-foot, audio, .tools, .result-actions, .legend { display: none !important; }
     body { background: #fff; }
     .card { border: none; padding: 0; }
     .seg textarea { background: none; border: none; resize: none; }
@@ -186,16 +192,20 @@
     <div id="noAudio" class="notice warn hidden">Pour réécouter les passages, rechoisis le fichier son : <button id="reattach">Choisir le fichier</button></div>
 
     <div class="exports">
-      <button data-export="srt-fr">⬇ Sous-titres français (.srt)</button>
-      <button data-export="srt-orig">⬇ Sous-titres langue d'origine (.srt)</button>
-      <button data-export="srt-bi">⬇ Sous-titres bilingues (.srt)</button>
-      <button data-export="txt">⬇ Texte bilingue (.txt)</button>
+      <button data-export="txt" title="Temps, original et français, pour écrire la trame (s'ouvre dans Word ou le Bloc-notes)">⬇ Texte bilingue pour écrire (.txt)</button>
       <button onclick="window.print()">🖨 Imprimer</button>
     </div>
     <p class="legend">Clique sur un temps pour réécouter le passage. Tout le texte est modifiable et enregistré automatiquement. Les lignes <span style="background:var(--warn-bg);padding:0 4px;border-radius:4px">surlignées</span> ont été mal comprises par la machine : à vérifier en priorité.</p>
 
-    <div class="grid-head"><div>Temps</div><div id="origHead">Original</div><div>Français</div><div></div></div>
+    <div class="grid-head"><div></div>
+      <div class="col"><span class="col-label" data-orig-label>Original</span><button class="dl" data-export="srt-orig">⬇ Sous-titres (.srt)</button></div>
+      <div class="col"><span class="col-label">Français</span><button class="dl" data-export="srt-fr">⬇ Sous-titres (.srt)</button></div>
+      <div></div></div>
     <div id="segments"></div>
+    <div class="grid-foot"><div></div>
+      <div class="col"><span class="col-label" data-orig-label>Original</span><button class="dl" data-export="srt-orig">⬇ Sous-titres (.srt)</button></div>
+      <div class="col"><span class="col-label">Français</span><button class="dl" data-export="srt-fr">⬇ Sous-titres (.srt)</button></div>
+      <div></div></div>
   </section>
 
   <!-- Mes interviews -->
@@ -524,7 +534,7 @@ function openProject(p, file) {
   current = p;
   $("#upload").classList.add("hidden"); $("#progress").classList.add("hidden"); $("#result").classList.remove("hidden");
   $("#projName").value = p.name;
-  $("#origHead").textContent = langName(p.lang);
+  document.querySelectorAll("[data-orig-label]").forEach((el) => (el.textContent = langName(p.lang)));
   attachAudio(file);
   renderSegments();
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -605,14 +615,13 @@ function download(name, text) {
 function srt(segs, pick) {
   return segs.map((s, i) => `${i + 1}\n${fmtSrt(s.start)} --> ${fmtSrt(Math.max(s.end, s.start + 0.5))}\n${pick(s).trim() || " "}\n`).join("\n");
 }
-document.querySelector(".exports").addEventListener("click", (e) => {
+$("#result").addEventListener("click", (e) => {
   const b = e.target.closest("[data-export]"); if (!b || !current) return;
   const base = (current.name || "interview").replace(/[\\/:*?"<>|]+/g, "_");
   const segs = current.segments;
   switch (b.dataset.export) {
     case "srt-fr": download(base + " - FR.srt", srt(segs, (s) => s.fr)); break;
     case "srt-orig": download(`${base} - ${current.lang.toUpperCase()}.srt`, srt(segs, (s) => s.orig)); break;
-    case "srt-bi": download(base + " - bilingue.srt", srt(segs, (s) => s.orig + "\n" + s.fr)); break;
     case "txt": {
       const head = `${current.name}\n${langName(current.lang)} → Français\n${"=".repeat(40)}\n\n`;
       download(base + ".txt", head + segs.map((s) => `[${fmtClock(s.start)}]\n${s.orig}\n→ ${s.fr}\n`).join("\n"));
