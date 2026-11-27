@@ -78,7 +78,7 @@
   audio { width: 100%; margin: 6px 0 14px; }
   .exports { display: flex; flex-wrap: wrap; gap: 8px; }
   .legend { color: var(--muted); font-size: 14px; margin: 10px 0 4px; }
-  .grid-head, .grid-foot, .seg { display: grid; grid-template-columns: 92px 1fr 1fr 40px; gap: 10px; align-items: start; }
+  .grid-head, .grid-foot, .seg { display: grid; grid-template-columns: 116px 1fr 1fr 40px; gap: 10px; align-items: start; }
   .grid-head, .grid-foot { align-items: center; padding: 10px 0; }
   .grid-head { border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); z-index: 1; }
   .col-label { font-weight: 700; color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: .5px; }
@@ -97,6 +97,22 @@
   .seg textarea:focus { outline: none; border-color: var(--accent); background: #fff; }
   .seg textarea.rtl { direction: rtl; text-align: right; }
   .seg .tools { display: flex; flex-direction: column; gap: 4px; }
+  .who { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .pill {
+    font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 99px; border: 1px solid transparent;
+    max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block;
+  }
+  .pill.none { background: #f0ece5; color: var(--muted); border: 1px dashed #cfc6b8; }
+  .s0 { background: #dbe9f7; color: #1d4f80; } .s1 { background: #f9dfd2; color: #8a3a17; }
+  .s2 { background: #dcefdc; color: #2a6a33; } .s3 { background: #ece0f5; color: #5d3488; }
+  .s4 { background: #f7efc9; color: #75600f; } .s5 { background: #d8f0ee; color: #1e6660; }
+  .speakers { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 6px; }
+  .speakers .lbl { font-weight: 600; margin-right: 4px; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 99px; }
+  .chip input { border: none; background: transparent; color: inherit; font: inherit; font-weight: 600; font-size: 15px; width: 9.5em; padding: 4px 0; }
+  .chip input:focus { outline: none; text-decoration: underline; }
+  .chip button { border: none; background: none; color: inherit; padding: 2px 6px; font-size: 14px; opacity: .6; }
+  .chip button:hover { opacity: 1; }
   .seg .tools button { padding: 4px 6px; font-size: 15px; border-color: transparent; background: none; color: var(--muted); }
   .seg .tools button:hover { color: var(--ink); border-color: var(--line); }
 
@@ -116,7 +132,9 @@
     .grid-head, .grid-foot { grid-template-columns: 1fr; gap: 6px; position: static; }
     .grid-head > :first-child, .grid-head > :last-child, .grid-foot > :first-child, .grid-foot > :last-child { display: none; }
     .seg { grid-template-columns: 1fr 40px; }
-    .seg .tc { grid-column: 1 / -1; padding: 0; }
+    .seg .who { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 10px; }
+    .seg .tc { padding: 0; }
+    .seg .pill { max-width: 70vw; }
     .seg .orig, .seg .fr { grid-column: 1; }
     .seg .tools { grid-column: 2; grid-row: 2 / span 2; }
   }
@@ -195,8 +213,9 @@
       <button data-export="txt" title="Temps, original et français, pour écrire la trame (s'ouvre dans Word ou le Bloc-notes)">⬇ Texte bilingue pour écrire (.txt)</button>
       <button onclick="window.print()">🖨 Imprimer</button>
     </div>
-    <p class="legend">Clique sur un temps pour réécouter le passage. Tout le texte est modifiable et enregistré automatiquement. Les lignes <span style="background:var(--warn-bg);padding:0 4px;border-radius:4px">surlignées</span> ont été mal comprises par la machine : à vérifier en priorité.</p>
+    <p class="legend">Clique sur un temps pour réécouter le passage. Tout le texte est modifiable et enregistré automatiquement. Les lignes <span style="background:var(--warn-bg);padding:0 4px;border-radius:4px">surlignées</span> ont été mal comprises par la machine : à vérifier en priorité. Clique sur la pastille sous le temps pour changer qui parle ; renomme les personnes ci-dessous.</p>
 
+    <div class="speakers" id="speakers"></div>
     <div class="grid-head"><div></div>
       <div class="col"><span class="col-label" data-orig-label>Original</span><button class="dl" data-export="srt-orig">⬇ Sous-titres (.srt)</button></div>
       <div class="col"><span class="col-label">Français</span><button class="dl" data-export="srt-fr">⬇ Sous-titres (.srt)</button></div>
@@ -228,6 +247,10 @@
   <label class="field" for="apiKey">Clé Groq</label>
   <input type="password" id="apiKey" placeholder="gsk_…" autocomplete="off">
   <p class="hint">La clé reste sur cet ordinateur, dans ce navigateur. Elle n'est envoyée qu'à Groq.</p>
+  <hr style="border:none;border-top:1px solid var(--line);margin:18px 0">
+  <label class="field" for="gladiaKey">Clé Gladia <span style="font-weight:400;color:var(--muted)">(facultatif : reconnaît qui parle)</span></label>
+  <input type="password" id="gladiaKey" placeholder="Laisser vide pour ne pas l'utiliser" autocomplete="off">
+  <p class="hint">Compte gratuit sur <a href="https://app.gladia.io" target="_blank" rel="noopener">app.gladia.io</a>, puis copier la clé dans « API keys ». Avec cette clé, la transcription passe par Gladia, qui sépare les voix ; la traduction reste faite par Groq.</p>
   <div id="settingsMsg"></div>
   <div class="actions">
     <button class="primary" id="saveKey">Enregistrer</button>
@@ -422,6 +445,75 @@ async function transcribeChunk(chunk, lang) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Gladia : transcription avec reconnaissance des voix                 */
+/* ------------------------------------------------------------------ */
+const GLADIA = "https://api.gladia.io/v2";
+function getGladiaKey() { return store.get("videodad.gladia", ""); }
+
+async function gladia(path, opts = {}) {
+  let res;
+  try {
+    res = await fetch(GLADIA + path, { ...opts, headers: { ...(opts.headers || {}), "x-gladia-key": getGladiaKey() } });
+  } catch { throw new ApiError("Impossible de joindre Gladia."); }
+  if (res.status === 401 || res.status === 403) throw new ApiError("La clé Gladia est refusée. Vérifie-la dans les ⚙️ Réglages.");
+  if (!res.ok) {
+    let d = ""; try { d = JSON.stringify(await res.json()).slice(0, 200); } catch {}
+    throw new ApiError(`Erreur Gladia ${res.status}. ${esc(d)}`);
+  }
+  return res.json();
+}
+
+// Gladia renvoie parfois de longs monologues : on les recoupe en lignes courtes, lisibles en sous-titres
+function splitUtterance(u) {
+  const words = u.words || [];
+  if (!words.length || u.end - u.start <= 9) return [{ start: u.start, end: u.end, text: u.text, conf: u.confidence }];
+  const out = []; let cur = [];
+  const flush = () => {
+    if (!cur.length) return;
+    const conf = cur.reduce((a, w) => a + (w.confidence ?? 1), 0) / cur.length;
+    out.push({ start: cur[0].start, end: cur[cur.length - 1].end, text: cur.map((w) => w.word).join("").trim(), conf });
+    cur = [];
+  };
+  for (const w of words) {
+    cur.push(w);
+    const dur = w.end - cur[0].start, endsSentence = /[.!?…。؟]\s*$/.test(w.word);
+    if ((endsSentence && dur > 3) || dur > 14) flush();
+  }
+  flush();
+  return out;
+}
+
+async function transcribeGladia(samples, lang, status) {
+  status("Envoi du son à Gladia…");
+  const fd = new FormData(); fd.append("audio", toWav(samples), "interview.wav");
+  const up = await gladia("/upload", { method: "POST", body: fd });
+  const body = { audio_url: up.audio_url, diarization: true };
+  if (lang && lang !== "auto") body.language_config = { languages: [lang], code_switching: false };
+  const job = await gladia("/pre-recorded", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const t0 = Date.now();
+  for (;;) {
+    await sleep(4000);
+    const r = await gladia("/pre-recorded/" + job.id);
+    if (r.status === "done") {
+      const tr = r.result?.transcription || {};
+      const order = new Map(); // numéro Gladia → personne 1, 2, 3… dans l'ordre d'apparition
+      const segs = [];
+      for (const u of tr.utterances || []) {
+        if (!order.has(u.speaker)) order.set(u.speaker, order.size);
+        for (const part of splitUtterance(u)) {
+          if (!part.text) continue;
+          segs.push({ start: part.start, end: part.end, orig: part.text, fr: "", spk: order.get(u.speaker), flag: part.conf !== undefined && part.conf < 0.5 });
+        }
+      }
+      return { segs, language: (tr.languages || [])[0], speakers: order.size };
+    }
+    if (r.status === "error") throw new ApiError("Gladia n'a pas pu traiter ce fichier. " + esc(r.error_code || ""));
+    status(`Gladia écoute l'interview et sépare les voix… (${Math.round((Date.now() - t0) / 1000)} s)`);
+    if (Date.now() - t0 > 30 * 60 * 1000) throw new ApiError("Gladia ne répond plus (plus de 30 minutes).");
+  }
+}
+
+/* ------------------------------------------------------------------ */
 /* Traduction                                                          */
 /* ------------------------------------------------------------------ */
 let llmModel = null;
@@ -547,13 +639,40 @@ function attachAudio(file) {
   else { player.removeAttribute("src"); player.classList.add("hidden"); $("#noAudio").classList.remove("hidden"); }
 }
 
+const SPK_MAX = 6;
+function ensureSpeakers(p) { if (!Array.isArray(p.speakers) || !p.speakers.length) p.speakers = ["Voix 1", "Voix 2"]; }
+function pillHtml(i, spk) {
+  const named = spk !== null && spk !== undefined && current.speakers[spk] !== undefined;
+  return `<button class="pill ${named ? "s" + (spk % SPK_MAX) : "none"}" data-spk-row="${i}" title="Cliquer pour changer qui parle">${named ? esc(current.speakers[spk] || "Voix " + (spk + 1)) : "Qui ?"}</button>`;
+}
+function renderSpeakers() {
+  const used = new Set(current.segments.map((s) => s.spk));
+  $("#speakers").innerHTML = `<span class="lbl">Qui parle :</span>` + current.speakers.map((n, k) =>
+    `<span class="chip s${k % SPK_MAX}"><input value="${esc(n)}" data-spk-name="${k}" aria-label="Nom de la personne ${k + 1}">${
+      !used.has(k) && k === current.speakers.length - 1 && current.speakers.length > 1 ? `<button data-spk-del="${k}" title="Retirer">✕</button>` : ""}</span>`).join("") +
+    (current.speakers.length < SPK_MAX ? `<button class="link" id="addSpk">＋ Ajouter une personne</button>` : "");
+}
+$("#speakers").addEventListener("input", (e) => {
+  const k = e.target.dataset.spkName; if (k === undefined) return;
+  current.speakers[+k] = e.target.value;
+  document.querySelectorAll(".seg").forEach((row) => { const i = +row.dataset.i; if (current.segments[i].spk === +k) row.querySelector(".pill").outerHTML = pillHtml(i, +k); });
+  saveSoon();
+});
+$("#speakers").addEventListener("click", (e) => {
+  if (e.target.id === "addSpk") { current.speakers.push("Voix " + (current.speakers.length + 1)); renderSpeakers(); saveSoon(); }
+  const d = e.target.closest("[data-spk-del]");
+  if (d) { current.speakers.splice(+d.dataset.spkDel, 1); renderSpeakers(); saveSoon(); }
+});
+
 function renderSegments() {
+  ensureSpeakers(current);
+  renderSpeakers();
   const box = $("#segments"); box.innerHTML = "";
   const rtl = RTL.has(current.lang);
   current.segments.forEach((s, i) => {
     const row = document.createElement("div");
     row.className = "seg" + (s.flag ? " flag" : ""); row.dataset.i = i;
-    row.innerHTML = `<button class="tc" data-play="${i}" title="Écouter">${fmtClock(s.start)}</button>
+    row.innerHTML = `<div class="who"><button class="tc" data-play="${i}" title="Écouter">${fmtClock(s.start)}</button>${pillHtml(i, s.spk)}</div>
       <textarea class="orig${rtl ? " rtl" : ""}" data-f="orig" rows="2" ${rtl ? 'dir="rtl"' : ""}>${esc(s.orig)}</textarea>
       <textarea class="fr" data-f="fr" rows="2">${esc(s.fr)}</textarea>
       <div class="tools"><button data-retr="${i}" title="Retraduire cette ligne (après correction de l'original)">↻</button><button data-rm="${i}" title="Supprimer la ligne">✕</button></div>`;
@@ -572,6 +691,15 @@ $("#segments").addEventListener("input", (e) => {
 let stopAt = null;
 $("#segments").addEventListener("click", async (e) => {
   const play = e.target.closest("[data-play]"), retr = e.target.closest("[data-retr]"), rm = e.target.closest("[data-rm]");
+  const pill = e.target.closest("[data-spk-row]");
+  if (pill) {
+    const i = +pill.dataset.spkRow, s = current.segments[i], n = current.speakers.length;
+    // Qui ? → Personne 1 → Personne 2 → … → Qui ?
+    s.spk = (s.spk === null || s.spk === undefined) ? 0 : (s.spk + 1 < n ? s.spk + 1 : null);
+    pill.outerHTML = pillHtml(i, s.spk);
+    renderSpeakers(); saveSoon();
+    return;
+  }
   if (play) {
     const player = $("#player"); if (!player.src) { $("#noAudio").scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     const s = current.segments[+play.dataset.play];
@@ -624,7 +752,8 @@ $("#result").addEventListener("click", (e) => {
     case "srt-orig": download(`${base} - ${current.lang.toUpperCase()}.srt`, srt(segs, (s) => s.orig)); break;
     case "txt": {
       const head = `${current.name}\n${langName(current.lang)} → Français\n${"=".repeat(40)}\n\n`;
-      download(base + ".txt", head + segs.map((s) => `[${fmtClock(s.start)}]\n${s.orig}\n→ ${s.fr}\n`).join("\n"));
+      const who = (s) => (s.spk !== null && s.spk !== undefined && current.speakers[s.spk] !== undefined) ? " " + (current.speakers[s.spk] || "Voix " + (s.spk + 1)) : "";
+      download(base + ".txt", head + segs.map((s) => `[${fmtClock(s.start)}]${who(s)}\n${s.orig}\n→ ${s.fr}\n`).join("\n"));
       break;
     }
   }
@@ -651,7 +780,8 @@ function chooseFile(f) {
 }
 function refreshStart() {
   $("#start").disabled = !audioFile;
-  $("#startHint").textContent = !getKey() ? "⚠️ Ajoute d'abord ta clé Groq dans les Réglages." : "";
+  $("#startHint").textContent = !getKey() ? "⚠️ Ajoute d'abord ta clé Groq dans les Réglages."
+    : getGladiaKey() ? "🗣 Reconnaissance des voix activée (Gladia)" : "";
 }
 const drop = $("#drop"), fileInput = $("#fileInput");
 drop.addEventListener("click", () => fileInput.click());
@@ -690,14 +820,25 @@ $("#start").addEventListener("click", async () => {
     try { samples = await decodeAudio(file); }
     catch { throw new ApiError("Le navigateur n'arrive pas à lire ce fichier. Exporte le son depuis VideoPad en .mp3 ou .wav, puis réessaie."); }
     if (samples.length < RATE) throw new ApiError("Le fichier semble vide ou trop court.");
-    const chunks = splitChunks(samples); samples = null;
     step("st-prep", "done"); bar(0.08);
 
-    const segs = []; let detected = null;
+    const segs = []; let detected = null, nSpk = 0, usedGladia = false;
+    if (getGladiaKey()) {
+      step("st-trans", "active", "Transcription et reconnaissance des voix");
+      try {
+        const r = await transcribeGladia(samples, lang, (m) => notice($("#progressMsg"), "", `<p class="hint">${m}</p>`));
+        segs.push(...r.segs); detected = r.language; nSpk = r.speakers; usedGladia = true;
+        notice($("#progressMsg"), "", "");
+        bar(0.6);
+      } catch (err) {
+        // Gladia indisponible : on continue sans reconnaissance des voix plutôt que de tout perdre
+        notice($("#progressMsg"), "warn", "Reconnaissance des voix indisponible (" + err.message + "). Transcription sans les voix…");
+      }
+    }
+    const chunks = usedGladia ? [] : splitChunks(samples); samples = null;
     for (let i = 0; i < chunks.length; i++) {
       step("st-trans", "active", chunks.length > 1 ? `Transcription (partie ${i + 1} sur ${chunks.length})` : "Transcription");
       const r = await transcribeChunk(chunks[i], lang);
-      notice($("#progressMsg"), "", "");
       segs.push(...r.segs); detected = detected || r.language;
       bar(0.08 + 0.52 * (i + 1) / chunks.length);
     }
@@ -706,11 +847,13 @@ $("#start").addEventListener("click", async () => {
 
     let src = lang;
     if (lang === "auto") { const d = String(detected || "").toLowerCase(); src = LANGS[d] ? d : (EN_NAMES[d] || d || "auto"); }
+    segs.forEach((s) => { if (s.spk === undefined) s.spk = null; if (s.spk >= SPK_MAX) s.spk = SPK_MAX - 1; });
 
     const p = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       name: $("#title").value.trim() || file.name.replace(/\.[^.]+$/, ""),
-      lang: src, segments: segs, createdAt: Date.now(), updatedAt: Date.now()
+      lang: src, segments: segs, createdAt: Date.now(), updatedAt: Date.now(),
+      speakers: Array.from({ length: Math.min(SPK_MAX, Math.max(2, nSpk)) }, (_, k) => "Voix " + (k + 1))
     };
     // On enregistre la transcription tout de suite : si la traduction échoue, rien n'est perdu.
     projects.push(p); saveProjects(); renderProjects();
@@ -742,12 +885,13 @@ $("#start").addEventListener("click", async () => {
 /* Réglages                                                            */
 /* ------------------------------------------------------------------ */
 const dlg = $("#settings");
-function openSettings() { $("#apiKey").value = getKey(); notice($("#settingsMsg"), "", ""); dlg.showModal(); }
+function openSettings() { $("#apiKey").value = getKey(); $("#gladiaKey").value = getGladiaKey(); notice($("#settingsMsg"), "", ""); dlg.showModal(); }
 $("#openSettings").addEventListener("click", openSettings);
 $("#closeSettings").addEventListener("click", () => dlg.close());
 $("#saveKey").addEventListener("click", () => {
-  store.set("videodad.key", $("#apiKey").value.trim()); llmModel = null; refreshStart();
-  notice($("#settingsMsg"), "ok", "Clé enregistrée."); setTimeout(() => dlg.close(), 700);
+  store.set("videodad.key", $("#apiKey").value.trim()); store.set("videodad.gladia", $("#gladiaKey").value.trim());
+  llmModel = null; refreshStart();
+  notice($("#settingsMsg"), "ok", "Réglages enregistrés."); setTimeout(() => dlg.close(), 700);
 });
 $("#testKey").addEventListener("click", async () => {
   const prev = getKey(); store.set("videodad.key", $("#apiKey").value.trim()); llmModel = null;
@@ -756,8 +900,15 @@ $("#testKey").addEventListener("click", async () => {
     const r = await groq("/models", {}, 1);
     const ids = (r.data || []).map((m) => m.id);
     const stt = ids.includes(STT_MODEL), llm = LLM_PREFS.find((m) => ids.includes(m));
-    if (stt && llm) notice($("#settingsMsg"), "ok", `La clé fonctionne ✔ (traduction : ${esc(llm)})`);
-    else notice($("#settingsMsg"), "warn", `Clé valide, mais modèle manquant : ${stt ? "" : STT_MODEL + " "}${llm ? "" : "traduction"}.`);
+    let msg = stt && llm ? `Clé Groq ✔ (traduction : ${esc(llm)})` : `Clé Groq valide, mais modèle manquant : ${stt ? "" : STT_MODEL + " "}${llm ? "" : "traduction"}.`;
+    let type = stt && llm ? "ok" : "warn";
+    const gk = $("#gladiaKey").value.trim();
+    if (gk) {
+      const prevG = getGladiaKey(); store.set("videodad.gladia", gk);
+      try { await gladia("/pre-recorded?limit=1"); msg += "<br>Clé Gladia ✔"; }
+      catch (e) { store.set("videodad.gladia", prevG); msg += "<br>Gladia : " + e.message; type = "warn"; }
+    }
+    notice($("#settingsMsg"), type, msg);
     refreshStart();
   } catch (e) { store.set("videodad.key", prev); notice($("#settingsMsg"), "err", e.message); }
 });
