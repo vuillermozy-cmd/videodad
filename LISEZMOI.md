@@ -1,5 +1,7 @@
 # Vidéodad
 
+**En ligne :** https://vuillermozy-cmd.github.io/videodad/ (GitHub Pages, branche `main`, dossier racine). Chaque push sur `main` republie le site en environ une minute.
+
 Transcrire et traduire en français les interviews de voyage. Tout tient dans un seul fichier : `index.html`.
 
 ## Mise en route (une seule fois)
