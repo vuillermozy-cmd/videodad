@@ -78,7 +78,7 @@
   audio { width: 100%; margin: 6px 0 14px; }
   .exports { display: flex; flex-wrap: wrap; gap: 8px; }
   .legend { color: var(--muted); font-size: 14px; margin: 10px 0 4px; }
-  .grid-head, .grid-foot, .seg { display: grid; grid-template-columns: 116px 1fr 1fr 40px; gap: 10px; align-items: start; }
+  .grid-head, .grid-foot, .seg { display: grid; grid-template-columns: 116px 1fr 1fr 64px; gap: 10px; align-items: start; }
   .grid-head, .grid-foot { align-items: center; padding: 10px 0; }
   .grid-head { border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--card); z-index: 1; }
   .col-label { font-weight: 700; color: var(--muted); font-size: 14px; text-transform: uppercase; letter-spacing: .5px; }
@@ -96,7 +96,7 @@
   }
   .seg textarea:focus { outline: none; border-color: var(--accent); background: #fff; }
   .seg textarea.rtl { direction: rtl; text-align: right; }
-  .seg .tools { display: flex; flex-direction: column; gap: 4px; }
+  .seg .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
   .who { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
   .pill {
     font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 99px; border: 1px solid transparent;
@@ -134,7 +134,7 @@
   @media (max-width: 760px) {
     .grid-head, .grid-foot { grid-template-columns: 1fr; gap: 6px; position: static; }
     .grid-head > :first-child, .grid-head > :last-child, .grid-foot > :first-child, .grid-foot > :last-child { display: none; }
-    .seg { grid-template-columns: 1fr 40px; }
+    .seg { grid-template-columns: 1fr 64px; }
     .seg .who { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 10px; }
     .seg .tc { padding: 0; }
     .seg .pill { max-width: 70vw; }
@@ -217,7 +217,7 @@
       <button data-export="txt" title="Temps, original et français, pour écrire la trame (s'ouvre dans Word ou le Bloc-notes)">⬇ Texte bilingue pour écrire (.txt)</button>
       <button onclick="window.print()">🖨 Imprimer</button>
     </div>
-    <p class="legend">Clique sur un temps pour réécouter le passage. Tout le texte est modifiable et enregistré automatiquement. Les lignes <span style="background:var(--warn-bg);padding:0 4px;border-radius:4px">surlignées</span> ont été mal comprises par la machine : à vérifier en priorité. Clique sur la pastille sous le temps pour changer qui parle ; renomme les personnes ci-dessous.</p>
+    <p class="legend">Clique sur un temps pour réécouter le passage. Tout le texte est modifiable et enregistré automatiquement. Les lignes <span style="background:var(--warn-bg);padding:0 4px;border-radius:4px">surlignées</span> ont été mal comprises par la machine : à vérifier en priorité. Clique sur la pastille sous le temps pour changer qui parle ; renomme les personnes ci-dessous. ✂ coupe une ligne à l'endroit du curseur, ⤓ la joint à la suivante.</p>
 
     <div class="speakers" id="speakers"></div>
     <div class="grid-head"><div></div>
@@ -402,7 +402,7 @@ async function decodeAudio(file) {
   return mono;
 }
 
-// Découpe en passages courts (≤ 30 s), aux pauses, pour détecter la langue de chaque passage.
+// Découpe aux vraies pauses (≤ 2 min par passage), pour détecter la langue de chaque prise de parole.
 // Les passages silencieux sont écartés (ils feraient « halluciner » Whisper).
 function splitSpeech(samples) {
   const F = Math.floor(0.02 * RATE), nF = Math.floor(samples.length / F), rms = new Float32Array(nF);
@@ -410,7 +410,10 @@ function splitSpeech(samples) {
   const sorted = Array.from(rms).sort((a, b) => a - b);
   const floor = sorted[Math.floor(nF * 0.15)] || 0, peak = sorted[Math.floor(nF * 0.98)] || 1;
   const thr = Math.max(floor * 2.5, peak * 0.06, 0.004);
-  const MIN = 4 / 0.02, MAX = 30 / 0.02, PAUSE = 0.6 / 0.02;
+  // Vraie pause (≥ 1 s, souvent un changement de personne) : on coupe dès 2 s de passage.
+  // Sinon on laisse courir : une même personne change rarement de langue sans marquer de pause.
+  // Petite pause (≥ 0,4 s) : coupe seulement au-delà de 100 s ; coupe forcée à 120 s (≈ 4 Mo, bien sous la limite de 25 Mo).
+  const MIN = 2 / 0.02, LONG = 100 / 0.02, MAX = 120 / 0.02, PAUSE = 1.0 / 0.02, SHORT = 0.4 / 0.02;
   const pieces = []; let start = 0, silRun = 0;
   const push = (a, b) => {
     if (b - a < 0.6 / 0.02) return;
@@ -421,7 +424,7 @@ function splitSpeech(samples) {
   for (let f = 0; f < nF; f++) {
     silRun = rms[f] < thr ? silRun + 1 : 0;
     const len = f - start;
-    if (silRun >= PAUSE && len >= MIN) { const cut = f - Math.floor(silRun / 2); push(start, cut); start = cut; silRun = 0; }
+    if ((silRun >= PAUSE && len >= MIN) || (silRun >= SHORT && len >= LONG)) { const cut = f - Math.floor(silRun / 2); push(start, cut); start = cut; silRun = 0; }
     else if (len >= MAX) {
       // pas de vraie pause : on coupe au moment le plus calme des 5 dernières secondes
       let best = f, bestV = Infinity; for (let g = f - 250; g < f; g++) if (rms[g] < bestV) { bestV = rms[g]; best = g; }
@@ -508,26 +511,6 @@ async function gladia(path, opts = {}) {
   return res.json();
 }
 
-// Gladia renvoie parfois de longs monologues : on les recoupe en lignes courtes, lisibles en sous-titres
-function splitUtterance(u) {
-  const words = u.words || [];
-  if (!words.length || u.end - u.start <= 9) return [{ start: u.start, end: u.end, text: (u.text || "").trim(), conf: u.confidence }];
-  const out = []; let cur = [];
-  const flush = () => {
-    if (!cur.length) return;
-    const conf = cur.reduce((a, w) => a + (w.confidence ?? 1), 0) / cur.length;
-    out.push({ start: cur[0].start, end: cur[cur.length - 1].end, text: cur.map((w) => w.word).join("").trim(), conf });
-    cur = [];
-  };
-  for (const w of words) {
-    cur.push(w);
-    const dur = w.end - cur[0].start, endsSentence = /[.!?…。؟]\s*$/.test(w.word);
-    if ((endsSentence && dur > 3) || dur > 14) flush();
-  }
-  flush();
-  return out;
-}
-
 async function transcribeGladia(samples, lang, status) {
   status("Envoi du son à Gladia…");
   const fd = new FormData(); fd.append("audio", toWav(samples), "interview.wav");
@@ -546,10 +529,8 @@ async function transcribeGladia(samples, lang, status) {
       const segs = [];
       for (const u of tr.utterances || []) {
         if (!order.has(u.speaker)) order.set(u.speaker, order.size);
-        for (const part of splitUtterance(u)) {
-          if (!part.text) continue;
-          segs.push({ start: part.start, end: part.end, orig: part.text, fr: "", lang: toCode(u.language) || (lang !== "auto" ? lang : null), spk: order.get(u.speaker), flag: part.conf !== undefined && part.conf < 0.5 });
-        }
+        const text = (u.text || "").trim(); if (!text) continue;
+        segs.push({ start: u.start, end: u.end, orig: text, fr: "", lang: toCode(u.language) || (lang !== "auto" ? lang : null), spk: order.get(u.speaker), flag: u.confidence !== undefined && u.confidence < 0.5 });
       }
       return { segs, language: (tr.languages || [])[0], speakers: order.size };
     }
@@ -557,6 +538,26 @@ async function transcribeGladia(samples, lang, status) {
     status(`Gladia écoute l'interview et sépare les voix… (${Math.round((Date.now() - t0) / 1000)} s)`);
     if (Date.now() - t0 > 30 * 60 * 1000) throw new ApiError("Gladia ne répond plus (plus de 30 minutes).");
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Regroupement en paragraphes                                         */
+/* ------------------------------------------------------------------ */
+// Fusionne les lignes qui se suivent : même langue, même voix, pas de grosse pause.
+// Si les voix sont inconnues (Groq), on est plus prudent sur la pause.
+function mergeSegments(segs) {
+  const out = [];
+  for (const s of segs) {
+    const p = out[out.length - 1];
+    const knownVoices = p && s.spk !== null && s.spk !== undefined && p.spk !== null && p.spk !== undefined;
+    const gapMax = knownVoices ? 1.5 : 0.8;
+    if (p && p.lang === s.lang && (p.spk ?? null) === (s.spk ?? null) && s.start - p.end <= gapMax
+        && s.end - p.start <= 45 && p.orig.length + s.orig.length <= 500) {
+      p.end = s.end; p.orig = (p.orig + " " + s.orig).trim(); p.flag = p.flag || s.flag;
+      p.fr = p.fr && s.fr ? p.fr + " " + s.fr : "";
+    } else out.push({ ...s });
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ */
@@ -722,7 +723,7 @@ function renderSegments() {
     row.innerHTML = `<div class="who"><span class="tcl"><button class="tc" data-play="${i}" title="Écouter">${fmtClock(s.start)}</button><button class="lg${s.lang === "fr" ? " is-fr" : ""}" data-lang-row="${i}" title="${esc(langName(s.lang))} — cliquer pour corriger la langue">${esc(String(s.lang).toUpperCase())}</button></span>${pillHtml(i, s.spk)}</div>
       <textarea class="orig${rtl ? " rtl" : ""}" data-f="orig" rows="2" ${rtl ? 'dir="rtl"' : ""}>${esc(s.orig)}</textarea>
       <textarea class="fr" data-f="fr" rows="2">${esc(s.fr)}</textarea>
-      <div class="tools"><button data-retr="${i}" title="Retraduire cette ligne (après correction de l'original)">↻</button><button data-rm="${i}" title="Supprimer la ligne">✕</button></div>`;
+      <div class="tools"><button data-retr="${i}" title="Retraduire cette ligne (après correction de l'original)">↻</button><button data-cut="${i}" title="Couper en deux à l'endroit du curseur (dans le texte original)">✂</button>${i < current.segments.length - 1 ? `<button data-join="${i}" title="Joindre à la ligne suivante">⤓</button>` : ""}<button data-rm="${i}" title="Supprimer la ligne">✕</button></div>`;
     box.appendChild(row);
   });
 }
@@ -734,6 +735,17 @@ $("#segments").addEventListener("input", (e) => {
   if (ta.dataset.f === "orig") { current.segments[i].flag = false; ta.closest(".seg").classList.remove("flag"); }
   saveSoon();
 });
+
+async function retranslateRow(i) {
+  const s = current.segments[i], btn = document.querySelector(`[data-retr="${i}"]`);
+  if (btn) { btn.disabled = true; btn.textContent = "…"; }
+  try {
+    const ctx = current.segments.slice(Math.max(0, i - 3), i).map((x) => x.orig).join(" ");
+    const out = s.lang === "fr" ? [s.orig] : await translateBatch([s.orig], langName(s.lang || current.lang), ctx);
+    if (out) { s.fr = out[0]; const ta = document.querySelector(`.seg[data-i="${i}"] textarea.fr`); if (ta) ta.value = s.fr; saveSoon(); }
+  } catch (err) { alert(err.message); }
+  if (btn) { btn.disabled = false; btn.textContent = "↻"; }
+}
 
 let stopAt = null;
 $("#segments").addEventListener("click", async (e) => {
@@ -763,15 +775,23 @@ $("#segments").addEventListener("click", async (e) => {
     document.querySelectorAll(".seg.playing").forEach((x) => x.classList.remove("playing"));
     play.closest(".seg").classList.add("playing");
   }
-  if (retr) {
-    const i = +retr.dataset.retr, s = current.segments[i];
-    retr.disabled = true; retr.textContent = "…";
-    try {
-      const ctx = current.segments.slice(Math.max(0, i - 3), i).map((x) => x.orig).join(" ");
-      const out = s.lang === "fr" ? [s.orig] : await translateBatch([s.orig], langName(s.lang || current.lang), ctx);
-      if (out) { s.fr = out[0]; retr.closest(".seg").querySelector("textarea.fr").value = s.fr; saveSoon(); }
-    } catch (err) { alert(err.message); }
-    retr.disabled = false; retr.textContent = "↻";
+  if (retr) await retranslateRow(+retr.dataset.retr);
+  const cut = e.target.closest("[data-cut]"), join = e.target.closest("[data-join]");
+  if (cut) {
+    const i = +cut.dataset.cut, s = current.segments[i];
+    const ta = cut.closest(".seg").querySelector("textarea.orig"), pos = ta.selectionStart;
+    if (!pos || pos >= s.orig.length) { alert("Clique d'abord dans le texte de gauche, à l'endroit où couper, puis sur ✂."); return; }
+    const t = s.start + (s.end - s.start) * pos / s.orig.length;
+    const s2 = { ...s, start: t, orig: s.orig.slice(pos).trim(), fr: "" };
+    s.end = t; s.orig = s.orig.slice(0, pos).trim(); s.fr = "";
+    current.segments.splice(i + 1, 0, s2); renderSegments(); saveSoon();
+    await retranslateRow(i); await retranslateRow(i + 1);
+  }
+  if (join) {
+    const i = +join.dataset.join, s = current.segments[i], n = current.segments[i + 1];
+    s.end = n.end; s.orig = (s.orig + " " + n.orig).trim(); s.fr = (s.fr + " " + n.fr).trim(); s.flag = s.flag || n.flag;
+    current.segments.splice(i + 1, 1); renderSegments(); saveSoon();
+    await retranslateRow(i);
   }
   if (rm && confirm("Supprimer cette ligne ?")) { current.segments.splice(+rm.dataset.rm, 1); renderSegments(); saveSoon(); }
 });
@@ -796,8 +816,32 @@ function download(name, text) {
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+const SUB_CHARS = 84, LINE_CHARS = 42; // 2 lignes de 42 caractères : norme courante des sous-titres
+function wrapLine(t) {
+  if (t.length <= LINE_CHARS) return t;
+  const mid = t.length / 2; let best = -1;
+  for (let i = 0; i < t.length; i++) if (t[i] === " " && (best < 0 || Math.abs(i - mid) < Math.abs(best - mid))) best = i;
+  return best < 0 ? t : t.slice(0, best) + "\n" + t.slice(best + 1);
+}
+// Découpe un paragraphe en sous-titres courts, par phrases puis par mots ; le temps est réparti selon la longueur du texte
+function subtitleChunks(text, start, end) {
+  text = String(text || "").replace(/\s+/g, " ").trim();
+  if (!text) return [{ start, end, text: " " }];
+  if (text.length <= SUB_CHARS && end - start <= 7) return [{ start, end, text: wrapLine(text) }];
+  const sentences = text.match(/[^.!?…؟。]+[.!?…؟。]*/g) || [text];
+  const parts = []; let cur = "";
+  const add = (piece) => { const next = (cur + " " + piece).trim(); if (next.length > SUB_CHARS && cur) { parts.push(cur); cur = piece; } else cur = next; };
+  for (let sen of sentences) {
+    sen = sen.trim(); if (!sen) continue;
+    if (sen.length > SUB_CHARS) sen.split(" ").forEach(add); else add(sen);
+  }
+  if (cur) parts.push(cur);
+  const total = parts.reduce((a, x) => a + x.length, 0); let t = start;
+  return parts.map((x) => { const d = (end - start) * x.length / total; const c = { start: t, end: t + d, text: wrapLine(x) }; t += d; return c; });
+}
 function srt(segs, pick) {
-  return segs.map((s, i) => `${i + 1}\n${fmtSrt(s.start)} --> ${fmtSrt(Math.max(s.end, s.start + 0.5))}\n${pick(s).trim() || " "}\n`).join("\n");
+  const subs = segs.flatMap((s) => subtitleChunks(pick(s), s.start, Math.max(s.end, s.start + 0.5)));
+  return subs.map((c, i) => `${i + 1}\n${fmtSrt(c.start)} --> ${fmtSrt(c.end)}\n${c.text}\n`).join("\n");
 }
 $("#result").addEventListener("click", (e) => {
   const b = e.target.closest("[data-export]"); if (!b || !current) return;
@@ -837,7 +881,8 @@ function chooseFile(f) {
 function refreshStart() {
   $("#start").disabled = !audioFile;
   $("#startHint").textContent = !getKey() ? "⚠️ Ajoute d'abord ta clé Groq dans les Réglages."
-    : getGladiaKey() ? "🗣 Reconnaissance des voix activée (Gladia)" : "";
+    : getGladiaKey() ? "🗣 Reconnaissance des voix activée (Gladia)"
+    : "💡 Conseil : avec une clé Gladia gratuite (⚙️ Réglages), les voix sont reconnues et c'est bien plus rapide.";
 }
 const drop = $("#drop"), fileInput = $("#fileInput");
 drop.addEventListener("click", () => fileInput.click());
@@ -910,6 +955,8 @@ $("#start").addEventListener("click", async () => {
     const counts = {}; segs.forEach((s) => { if (s.lang && s.lang !== "fr") counts[s.lang] = (counts[s.lang] || 0) + (s.end - s.start); });
     let src = lang !== "auto" ? lang : (Object.entries(counts).sort((a, b) => b[1] - a[1])[0] || [toCode(detected) || "fr"])[0];
     segs.forEach((s) => { if (!s.lang) s.lang = src; });
+    segs.sort((a, b) => a.start - b.start);
+    segs.splice(0, segs.length, ...mergeSegments(segs));
     segs.forEach((s) => { if (s.spk === undefined) s.spk = null; if (s.spk >= SPK_MAX) s.spk = SPK_MAX - 1; });
 
     const p = {
