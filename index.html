@@ -106,6 +106,9 @@
   .s0 { background: #dbe9f7; color: #1d4f80; } .s1 { background: #f9dfd2; color: #8a3a17; }
   .s2 { background: #dcefdc; color: #2a6a33; } .s3 { background: #ece0f5; color: #5d3488; }
   .s4 { background: #f7efc9; color: #75600f; } .s5 { background: #d8f0ee; color: #1e6660; }
+  .lg { font-size: 12px; font-weight: 700; letter-spacing: .5px; padding: 2px 7px; border-radius: 6px; border: 1px solid var(--line); background: #fff; color: var(--muted); }
+  .lg.is-fr { color: #1d4f80; border-color: #b9d2ec; }
+  .tcl { display: flex; align-items: center; gap: 6px; }
   .speakers { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 6px; }
   .speakers .lbl { font-weight: 600; margin-right: 4px; }
   .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border-radius: 99px; }
@@ -169,8 +172,9 @@
 
     <div class="row">
       <div>
-        <label class="field" for="lang">Langue parlée dans l'interview</label>
+        <label class="field" for="lang">Langue principale de l'interview</label>
         <select id="lang"></select>
+        <p class="hint">Les passages en français (tes questions, par exemple) sont reconnus automatiquement et gardés tels quels.</p>
       </div>
       <div>
         <label class="field" for="title">Nom de l'interview <span style="font-weight:400;color:var(--muted)">(facultatif)</span></label>
@@ -194,7 +198,7 @@
       <li id="st-tr"><span class="dot">○</span> <span>Traduction en français</span></li>
     </ul>
     <div class="bar"><div id="barFill"></div></div>
-    <p class="hint">Laisse cet onglet ouvert. Compte environ 1 à 3 minutes pour 20 minutes d'interview.</p>
+    <p class="hint">Laisse cet onglet ouvert. Compte quelques minutes pour 20 minutes d'interview (plus rapide avec Gladia).</p>
     <div id="progressMsg"></div>
   </section>
 
@@ -217,12 +221,12 @@
 
     <div class="speakers" id="speakers"></div>
     <div class="grid-head"><div></div>
-      <div class="col"><span class="col-label" data-orig-label>Original</span><button class="dl" data-export="srt-orig">⬇ Sous-titres (.srt)</button></div>
+      <div class="col"><span class="col-label">Version originale</span><button class="dl" data-export="srt-orig">⬇ Sous-titres (.srt)</button></div>
       <div class="col"><span class="col-label">Français</span><button class="dl" data-export="srt-fr">⬇ Sous-titres (.srt)</button></div>
       <div></div></div>
     <div id="segments"></div>
     <div class="grid-foot"><div></div>
-      <div class="col"><span class="col-label" data-orig-label>Original</span><button class="dl" data-export="srt-orig">⬇ Sous-titres (.srt)</button></div>
+      <div class="col"><span class="col-label">Version originale</span><button class="dl" data-export="srt-orig">⬇ Sous-titres (.srt)</button></div>
       <div class="col"><span class="col-label">Français</span><button class="dl" data-export="srt-fr">⬇ Sous-titres (.srt)</button></div>
       <div></div></div>
   </section>
@@ -270,7 +274,6 @@ const STT_MODEL = "whisper-large-v3";
 // Modèles de traduction, par ordre de préférence. Le premier disponible sur le compte est utilisé.
 const LLM_PREFS = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "meta-llama/llama-4-maverick-17b-128e-instruct", "llama-3.1-8b-instant"];
 const RATE = 16000;            // Hz, ce que Whisper utilise en interne
-const CHUNK_SEC = 600;         // 10 min par morceau → ~19 Mo en WAV 16 bits (limite Groq gratuite : 25 Mo)
 const BATCH = 25;              // segments traduits par requête
 const MAX_FILE_BYTES = 1.5e9;  // au-delà, le navigateur risque de manquer de mémoire
 
@@ -298,6 +301,15 @@ const EN_NAMES = { spanish:"es", arabic:"ar", english:"en", portuguese:"pt", ita
   indonesian:"id", vietnamese:"vi", thai:"th", swahili:"sw", nepali:"ne", tibetan:"bo", mongolian:"mn",
   hebrew:"he", greek:"el", polish:"pl", dutch:"nl", ukrainian:"uk", amharic:"am", georgian:"ka", armenian:"hy" };
 
+// Groq peut renvoyer « Spanish », « spanish » ou « es » : on ramène tout à un code ISO
+const NAME_TO_CODE = (() => {
+  const m = { ...EN_NAMES };
+  try { const dn = new Intl.DisplayNames(["en"], { type: "language" }); for (const c of Object.keys(LANGS)) { const n = dn.of(c); if (n) m[n.toLowerCase()] = c; } } catch {}
+  m.castilian = "es"; m.valencian = "ca"; m.flemish = "nl"; m.moldavian = "ro"; m.moldovan = "ro"; m.burmese = "my";
+  return m;
+})();
+function toCode(x) { const k = String(x || "").trim().toLowerCase(); return LANGS[k] ? k : (NAME_TO_CODE[k] || k.slice(0, 3) || null); }
+
 /* ------------------------------------------------------------------ */
 /* Petits utilitaires                                                  */
 /* ------------------------------------------------------------------ */
@@ -309,6 +321,10 @@ const store = {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
 function notice(el, type, html) { el.innerHTML = html ? `<div class="notice ${type}">${html}</div>` : ""; }
+function langsLabel(p) {
+  const set = [...new Set([p.lang, ...(p.segments || []).map((s) => s.lang)].filter(Boolean))];
+  return set.map(langName).join(" + ");
+}
 function langName(code) { return LANGS[code] || code || "Langue d'origine"; }
 function fmtClock(t) {
   t = Math.max(0, t); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = Math.floor(t % 60);
@@ -386,24 +402,40 @@ async function decodeAudio(file) {
   return mono;
 }
 
-// Découpe en morceaux de ~10 min, en coupant dans un silence proche plutôt qu'au milieu d'un mot
-function splitChunks(samples) {
-  const chunks = []; const target = CHUNK_SEC * RATE, win = 15 * RATE, frame = Math.floor(0.05 * RATE);
-  let start = 0;
-  while (start < samples.length) {
-    let end = Math.min(samples.length, start + target);
-    if (end < samples.length) {
-      let best = end, bestE = Infinity;
-      for (let p = end - win; p < end; p += frame) {
-        let e = 0; for (let i = p; i < p + frame; i++) e += samples[i] * samples[i];
-        if (e < bestE) { bestE = e; best = p + (frame >> 1); }
-      }
-      end = best;
+// Découpe en passages courts (≤ 30 s), aux pauses, pour détecter la langue de chaque passage.
+// Les passages silencieux sont écartés (ils feraient « halluciner » Whisper).
+function splitSpeech(samples) {
+  const F = Math.floor(0.02 * RATE), nF = Math.floor(samples.length / F), rms = new Float32Array(nF);
+  for (let f = 0; f < nF; f++) { let e = 0; for (let i = f * F; i < (f + 1) * F; i++) e += samples[i] * samples[i]; rms[f] = Math.sqrt(e / F); }
+  const sorted = Array.from(rms).sort((a, b) => a - b);
+  const floor = sorted[Math.floor(nF * 0.15)] || 0, peak = sorted[Math.floor(nF * 0.98)] || 1;
+  const thr = Math.max(floor * 2.5, peak * 0.06, 0.004);
+  const MIN = 4 / 0.02, MAX = 30 / 0.02, PAUSE = 0.6 / 0.02;
+  const pieces = []; let start = 0, silRun = 0;
+  const push = (a, b) => {
+    if (b - a < 0.6 / 0.02) return;
+    let voiced = 0; for (let f = a; f < b; f++) if (rms[f] >= thr) voiced++;
+    if (voiced < 0.4 / 0.02) return; // moins de 0,4 s de voix : on ignore
+    pieces.push({ offset: a * F / RATE, data: samples.subarray(a * F, Math.min(samples.length, b * F)) });
+  };
+  for (let f = 0; f < nF; f++) {
+    silRun = rms[f] < thr ? silRun + 1 : 0;
+    const len = f - start;
+    if (silRun >= PAUSE && len >= MIN) { const cut = f - Math.floor(silRun / 2); push(start, cut); start = cut; silRun = 0; }
+    else if (len >= MAX) {
+      // pas de vraie pause : on coupe au moment le plus calme des 5 dernières secondes
+      let best = f, bestV = Infinity; for (let g = f - 250; g < f; g++) if (rms[g] < bestV) { bestV = rms[g]; best = g; }
+      push(start, best); start = best; silRun = 0;
     }
-    chunks.push({ offset: start / RATE, data: samples.subarray(start, end) });
-    start = end;
   }
-  return chunks;
+  push(start, nF);
+  return pieces;
+}
+
+// Exécute des tâches en parallèle, quelques-unes à la fois
+async function pool(items, n, fn) {
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (next < items.length) { const i = next++; await fn(items[i], i); } }));
 }
 
 function toWav(samples) {
@@ -444,6 +476,19 @@ async function transcribeChunk(chunk, lang) {
   return { segs, language: r.language };
 }
 
+// Phrases que Whisper invente parfois sur du silence ou de la musique
+const HALLU = /sous-titr|amara\.org|merci d'avoir regard|subt[ií]tulos (realizados|por)|thanks for watching|please subscribe|ご視聴|字幕/i;
+
+async function transcribePiece(piece, main) {
+  let r = await transcribeChunk(piece, null);
+  let code = toCode(r.language);
+  // Langue inattendue (ni la langue principale, ni le français) : on retranscrit dans la langue principale
+  if (main && main !== "auto" && code !== main && code !== "fr") { r = await transcribeChunk(piece, main); code = main; }
+  const segs = r.segs.filter((x) => !HALLU.test(x.orig));
+  segs.forEach((x) => (x.lang = code || main));
+  return segs;
+}
+
 /* ------------------------------------------------------------------ */
 /* Gladia : transcription avec reconnaissance des voix                 */
 /* ------------------------------------------------------------------ */
@@ -466,7 +511,7 @@ async function gladia(path, opts = {}) {
 // Gladia renvoie parfois de longs monologues : on les recoupe en lignes courtes, lisibles en sous-titres
 function splitUtterance(u) {
   const words = u.words || [];
-  if (!words.length || u.end - u.start <= 9) return [{ start: u.start, end: u.end, text: u.text, conf: u.confidence }];
+  if (!words.length || u.end - u.start <= 9) return [{ start: u.start, end: u.end, text: (u.text || "").trim(), conf: u.confidence }];
   const out = []; let cur = [];
   const flush = () => {
     if (!cur.length) return;
@@ -488,7 +533,8 @@ async function transcribeGladia(samples, lang, status) {
   const fd = new FormData(); fd.append("audio", toWav(samples), "interview.wav");
   const up = await gladia("/upload", { method: "POST", body: fd });
   const body = { audio_url: up.audio_url, diarization: true };
-  if (lang && lang !== "auto") body.language_config = { languages: [lang], code_switching: false };
+  // code_switching : Gladia reconnaît la langue de chaque prise de parole
+  body.language_config = { languages: lang && lang !== "auto" ? [...new Set([lang, "fr"])] : [], code_switching: true };
   const job = await gladia("/pre-recorded", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const t0 = Date.now();
   for (;;) {
@@ -502,7 +548,7 @@ async function transcribeGladia(samples, lang, status) {
         if (!order.has(u.speaker)) order.set(u.speaker, order.size);
         for (const part of splitUtterance(u)) {
           if (!part.text) continue;
-          segs.push({ start: part.start, end: part.end, orig: part.text, fr: "", spk: order.get(u.speaker), flag: part.conf !== undefined && part.conf < 0.5 });
+          segs.push({ start: part.start, end: part.end, orig: part.text, fr: "", lang: toCode(u.language) || (lang !== "auto" ? lang : null), spk: order.get(u.speaker), flag: part.conf !== undefined && part.conf < 0.5 });
         }
       }
       return { segs, language: (tr.languages || [])[0], speakers: order.size };
@@ -561,9 +607,10 @@ async function translateBatch(texts, srcName, context) {
   return out.map((t) => String(t ?? "").trim());
 }
 
-async function translateSegments(segs, srcCode, progress) {
-  const srcName = langName(srcCode);
-  if (srcCode === "fr") { segs.forEach((s) => (s.fr = s.orig)); return; }
+async function translateSegments(all, progress) {
+  all.forEach((s) => { if (s.lang === "fr") s.fr = s.orig; });
+  const segs = all.filter((s) => s.lang !== "fr");
+  const srcName = [...new Set(segs.map((s) => langName(s.lang)))].join(" / ") || "inconnue";
   const total = Math.ceil(segs.length / BATCH);
   for (let b = 0; b < total; b++) {
     progress(b, total);
@@ -601,7 +648,7 @@ function renderProjects() {
   [...projects].sort((a, b) => b.updatedAt - a.updatedAt).forEach((p) => {
     const li = document.createElement("li");
     const dur = p.segments.length ? fmtClock(p.segments[p.segments.length - 1].end) : "0:00";
-    li.innerHTML = `<div><strong>${esc(p.name)}</strong><div class="meta">${esc(langName(p.lang))} → Français · ${dur} · ${new Date(p.createdAt).toLocaleDateString("fr-FR")}</div></div>
+    li.innerHTML = `<div><strong>${esc(p.name)}</strong><div class="meta">${esc(langsLabel(p))} → Français · ${dur} · ${new Date(p.createdAt).toLocaleDateString("fr-FR")}</div></div>
       <div><button data-open="${p.id}">Ouvrir</button> <button class="link" data-del="${p.id}" title="Supprimer">🗑</button></div>`;
     ul.appendChild(li);
   });
@@ -626,7 +673,6 @@ function openProject(p, file) {
   current = p;
   $("#upload").classList.add("hidden"); $("#progress").classList.add("hidden"); $("#result").classList.remove("hidden");
   $("#projName").value = p.name;
-  document.querySelectorAll("[data-orig-label]").forEach((el) => (el.textContent = langName(p.lang)));
   attachAudio(file);
   renderSegments();
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -668,11 +714,12 @@ function renderSegments() {
   ensureSpeakers(current);
   renderSpeakers();
   const box = $("#segments"); box.innerHTML = "";
-  const rtl = RTL.has(current.lang);
   current.segments.forEach((s, i) => {
+    if (!s.lang) s.lang = current.lang;
+    const rtl = RTL.has(s.lang);
     const row = document.createElement("div");
     row.className = "seg" + (s.flag ? " flag" : ""); row.dataset.i = i;
-    row.innerHTML = `<div class="who"><button class="tc" data-play="${i}" title="Écouter">${fmtClock(s.start)}</button>${pillHtml(i, s.spk)}</div>
+    row.innerHTML = `<div class="who"><span class="tcl"><button class="tc" data-play="${i}" title="Écouter">${fmtClock(s.start)}</button><button class="lg${s.lang === "fr" ? " is-fr" : ""}" data-lang-row="${i}" title="${esc(langName(s.lang))} — cliquer pour corriger la langue">${esc(String(s.lang).toUpperCase())}</button></span>${pillHtml(i, s.spk)}</div>
       <textarea class="orig${rtl ? " rtl" : ""}" data-f="orig" rows="2" ${rtl ? 'dir="rtl"' : ""}>${esc(s.orig)}</textarea>
       <textarea class="fr" data-f="fr" rows="2">${esc(s.fr)}</textarea>
       <div class="tools"><button data-retr="${i}" title="Retraduire cette ligne (après correction de l'original)">↻</button><button data-rm="${i}" title="Supprimer la ligne">✕</button></div>`;
@@ -691,7 +738,16 @@ $("#segments").addEventListener("input", (e) => {
 let stopAt = null;
 $("#segments").addEventListener("click", async (e) => {
   const play = e.target.closest("[data-play]"), retr = e.target.closest("[data-retr]"), rm = e.target.closest("[data-rm]");
-  const pill = e.target.closest("[data-spk-row]");
+  const pill = e.target.closest("[data-spk-row]"), lgb = e.target.closest("[data-lang-row]");
+  if (lgb) {
+    const i = +lgb.dataset.langRow, s = current.segments[i];
+    const choices = [...new Set([current.lang, "fr", ...current.segments.map((x) => x.lang)].filter(Boolean))];
+    s.lang = choices[(choices.indexOf(s.lang) + 1) % choices.length];
+    if (s.lang === "fr") s.fr = s.orig;
+    renderSegments(); saveSoon();
+    if (s.lang !== "fr") document.querySelector(`[data-retr="${i}"]`)?.click(); // retraduire depuis la bonne langue
+    return;
+  }
   if (pill) {
     const i = +pill.dataset.spkRow, s = current.segments[i], n = current.speakers.length;
     // Qui ? → Personne 1 → Personne 2 → … → Qui ?
@@ -712,8 +768,8 @@ $("#segments").addEventListener("click", async (e) => {
     retr.disabled = true; retr.textContent = "…";
     try {
       const ctx = current.segments.slice(Math.max(0, i - 3), i).map((x) => x.orig).join(" ");
-      const out = await translateBatch([s.orig], langName(current.lang), ctx);
-      if (out) { s.fr = out[0]; retr.closest(".seg").querySelector(".fr").value = s.fr; saveSoon(); }
+      const out = s.lang === "fr" ? [s.orig] : await translateBatch([s.orig], langName(s.lang || current.lang), ctx);
+      if (out) { s.fr = out[0]; retr.closest(".seg").querySelector("textarea.fr").value = s.fr; saveSoon(); }
     } catch (err) { alert(err.message); }
     retr.disabled = false; retr.textContent = "↻";
   }
@@ -749,11 +805,11 @@ $("#result").addEventListener("click", (e) => {
   const segs = current.segments;
   switch (b.dataset.export) {
     case "srt-fr": download(base + " - FR.srt", srt(segs, (s) => s.fr)); break;
-    case "srt-orig": download(`${base} - ${current.lang.toUpperCase()}.srt`, srt(segs, (s) => s.orig)); break;
+    case "srt-orig": download(`${base} - VO.srt`, srt(segs, (s) => s.orig)); break;
     case "txt": {
-      const head = `${current.name}\n${langName(current.lang)} → Français\n${"=".repeat(40)}\n\n`;
+      const head = `${current.name}\n${langsLabel(current)} → Français\n${"=".repeat(40)}\n\n`;
       const who = (s) => (s.spk !== null && s.spk !== undefined && current.speakers[s.spk] !== undefined) ? " " + (current.speakers[s.spk] || "Voix " + (s.spk + 1)) : "";
-      download(base + ".txt", head + segs.map((s) => `[${fmtClock(s.start)}]${who(s)}\n${s.orig}\n→ ${s.fr}\n`).join("\n"));
+      download(base + ".txt", head + segs.map((s) => `[${fmtClock(s.start)}]${who(s)} (${String(s.lang || "").toUpperCase()})\n${s.orig}` + (s.lang === "fr" ? "" : `\n→ ${s.fr}`) + "\n").join("\n"));
       break;
     }
   }
@@ -835,18 +891,25 @@ $("#start").addEventListener("click", async () => {
         notice($("#progressMsg"), "warn", "Reconnaissance des voix indisponible (" + err.message + "). Transcription sans les voix…");
       }
     }
-    const chunks = usedGladia ? [] : splitChunks(samples); samples = null;
-    for (let i = 0; i < chunks.length; i++) {
-      step("st-trans", "active", chunks.length > 1 ? `Transcription (partie ${i + 1} sur ${chunks.length})` : "Transcription");
-      const r = await transcribeChunk(chunks[i], lang);
-      segs.push(...r.segs); detected = detected || r.language;
-      bar(0.08 + 0.52 * (i + 1) / chunks.length);
+    if (!usedGladia) {
+      const pieces = splitSpeech(samples), results = []; let done = 0;
+      step("st-trans", "active", `Transcription (0 sur ${pieces.length} passages)`);
+      await pool(pieces, 3, async (pc, i) => {
+        results[i] = await transcribePiece(pc, lang);
+        done++;
+        step("st-trans", "active", `Transcription (${done} sur ${pieces.length} passages)`);
+        bar(0.08 + 0.52 * done / pieces.length);
+      });
+      results.forEach((r) => segs.push(...r));
     }
+    samples = null;
     step("st-trans", "done", "Transcription");
     if (!segs.length) throw new ApiError("Aucune parole n'a été trouvée dans ce fichier.");
 
-    let src = lang;
-    if (lang === "auto") { const d = String(detected || "").toLowerCase(); src = LANGS[d] ? d : (EN_NAMES[d] || d || "auto"); }
+    // Langue principale = la plus parlée en dehors du français (sinon le français)
+    const counts = {}; segs.forEach((s) => { if (s.lang && s.lang !== "fr") counts[s.lang] = (counts[s.lang] || 0) + (s.end - s.start); });
+    let src = lang !== "auto" ? lang : (Object.entries(counts).sort((a, b) => b[1] - a[1])[0] || [toCode(detected) || "fr"])[0];
+    segs.forEach((s) => { if (!s.lang) s.lang = src; });
     segs.forEach((s) => { if (s.spk === undefined) s.spk = null; if (s.spk >= SPK_MAX) s.spk = SPK_MAX - 1; });
 
     const p = {
@@ -860,7 +923,7 @@ $("#start").addEventListener("click", async () => {
 
     step("st-tr", "active");
     try {
-      await translateSegments(segs, src, (b, t) => {
+      await translateSegments(segs, (b, t) => {
         step("st-tr", "active", t > 1 ? `Traduction en français (${Math.min(b + 1, t)} sur ${t})` : "Traduction en français");
         bar(0.6 + 0.4 * b / t);
         notice($("#progressMsg"), "", "");

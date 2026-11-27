@@ -19,10 +19,10 @@ Transcrire et traduire en français les interviews de voyage. Tout tient dans un
 ## Utilisation
 
 1. Glisser le fichier son ou vidéo de l'interview.
-2. Choisir la langue parlée.
+2. Choisir la langue principale de l'interview. Les passages en français, comme les questions de papa, sont reconnus automatiquement : la langue est détectée pour chaque passage.
 3. Cliquer sur « Transcrire et traduire ».
 4. Indiquer qui parle : la pastille sous chaque temps passe d'une voix à l'autre à chaque clic. On renomme les voix une fois (« Papa », « Ahmed »…) dans « Qui parle », et le nom change partout.
-5. Relire et corriger : un clic sur le temps rejoue le passage. Les lignes surlignées en jaune sont celles où la machine a douté.
+5. Relire et corriger : un clic sur le temps rejoue le passage. L'étiquette de langue (FR, ES…) se corrige d'un clic. Colonne de gauche : le texte exact, dans la langue parlée. Colonne de droite : tout en français, les passages déjà en français étant recopiés tels quels. Les lignes surlignées en jaune sont celles où la machine a douté.
 6. Exporter : en haut ou en bas de chaque colonne, les sous-titres `.srt` de cette langue (pour VideoPad). Le texte bilingue `.txt` sert à écrire la trame.
 
 ## Limites connues
